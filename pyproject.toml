@@ -1,0 +1,14 @@
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "PL"]
+ignore = [
+  "E501",     # ruff format owns line length, as in HA core
+  "PLR2004",  # protocol magic numbers are normal here
+  "PLR0913",  # wide constructors
+  "PLR0917",
+]
+
+[tool.codespell]
+ignore-words-list = "hass,trough"  # HA's object; "Trough" is the app's tariff period name
