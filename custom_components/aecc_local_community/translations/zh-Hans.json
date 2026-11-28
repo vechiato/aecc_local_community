@@ -15,11 +15,11 @@
         "description": "是否要添加以下 AECC 设备？\n\n设备序列号: {device_sn}\n设备 IP: {device_ip}\n设备类型: {device_type}"
       },
       "user": {
-        "title": "添加示例设备",
+        "title": "添加 AECC 设备",
+        "description": "输入 AECC 数据采集器的地址。设备未被自动发现时使用（例如在不同的 VLAN 上）。",
         "data": {
-          "host": "主机地址",
-          "port": "端口",
-          "name": "设备名称"
+          "device_ip": "IP 地址",
+          "device_port": "端口"
         }
       }
     }
