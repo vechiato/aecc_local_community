@@ -5,7 +5,7 @@ from collections import deque
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .cleaners import (
@@ -330,11 +330,10 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
                 )
                 return self._last_good_data
 
-        _LOGGER.error(
-            "AECC device unreachable after %d consecutive failures; marking unavailable",
-            self._consecutive_failures,
+        # Entities go unavailable, and a failed first refresh makes HA retry setup.
+        raise UpdateFailed(
+            f"AECC device unreachable after {self._consecutive_failures} consecutive failures"
         )
-        return {}
 
     # ── Register write helpers ────────────────────────────────────────────────
 

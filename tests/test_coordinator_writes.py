@@ -4,6 +4,7 @@ import asyncio
 import importlib
 import sys
 import types
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 # Minimal HA stubs, just enough to import the coordinator.
@@ -26,6 +27,9 @@ class _Coordinator:
 sys.modules[
     "homeassistant.helpers.update_coordinator"
 ].DataUpdateCoordinator = _Coordinator
+UpdateFailed = sys.modules["homeassistant.helpers.update_coordinator"].UpdateFailed = (
+    type("UpdateFailed", (Exception,), {})
+)
 _pkg = types.ModuleType("aecc")
 _pkg.__path__ = [
     str(Path(__file__).parents[1] / "custom_components/aecc_local_community")
@@ -260,6 +264,35 @@ async def test_telemetry_refresh_keeps_last_values_on_failure():
     await c.async_probe_telemetry()
     await c._maybe_refresh_telemetry()
     assert c.telemetry is None  # no answer at setup: never polled again
+
+
+async def test_unreachable_device_raises_update_failed():
+    c = make()
+
+    async def no_reply():
+        return None
+
+    c.client.fetch_data = no_reply
+    # First refresh with nothing to hold: HA must see a failure and retry setup.
+    try:
+        await c._async_update_data()
+        raise AssertionError("expected UpdateFailed")
+    except UpdateFailed:
+        pass
+
+    t0 = datetime(2026, 1, 1, tzinfo=UTC)
+    c._last_good_data, c._last_good_time = {"held": 1}, t0
+    c._consecutive_failures = const.FAILURE_TOLERANCE
+    coordinator.dt_util.utcnow = lambda: t0 + timedelta(seconds=10)
+    assert await c._async_update_data() == {"held": 1}  # inside the hold window
+    coordinator.dt_util.utcnow = lambda: (
+        t0 + timedelta(seconds=const.DATA_HOLD_SECONDS + 1)
+    )
+    try:
+        await c._async_update_data()
+        raise AssertionError("expected UpdateFailed after the hold window")
+    except UpdateFailed:
+        pass
 
 
 if __name__ == "__main__":
