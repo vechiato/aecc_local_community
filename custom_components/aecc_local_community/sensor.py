@@ -537,6 +537,11 @@ class AECCLastUpdateSensor(CoordinatorEntity, SensorEntity):
         self._attr_name = "Last Successful Update"
 
     @property
+    def available(self) -> bool:
+        # Most useful during an outage, when the data entities are unavailable.
+        return True
+
+    @property
     def native_value(self):
         return self.coordinator.last_successful_update
 
@@ -561,6 +566,10 @@ class AECCFailureCountSensor(CoordinatorEntity, SensorEntity):
         self._device_sn = device_sn
         self._attr_unique_id = f"aecc_{device_sn}_consecutive_failures"
         self._attr_name = "Consecutive Poll Failures"
+
+    @property
+    def available(self) -> bool:
+        return True  # same as AECCLastUpdateSensor
 
     @property
     def native_value(self) -> int:

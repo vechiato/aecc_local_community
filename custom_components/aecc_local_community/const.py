@@ -41,14 +41,14 @@ MAX_CHARGE_POWER_W = 800  # conservative default; increase at your own risk
 MAX_DISCHARGE_POWER_W = 800
 
 DEVICE_TYPE_MAP = [
-    (1, 49, "逆变器/离网机/储能机"),
-    (50, 54, "电表"),
-    (55, 79, "充电桩"),
-    (80, 109, "电池"),
-    (110, 139, "插座"),
-    (141, 145, "交流耦合器"),
-    (150, 155, "热水控制器"),
-    (156, 160, "继电器"),
+    (1, 49, "Inverter/Off-grid/Storage"),
+    (50, 54, "Meter"),
+    (55, 79, "EV Charger"),
+    (80, 109, "Battery"),
+    (110, 139, "Smart Plug"),
+    (141, 145, "AC Coupler"),
+    (150, 155, "Hot Water Controller"),
+    (156, 160, "Relay"),
 ]
 
 
@@ -56,4 +56,4 @@ def get_device_type_name(device_type: int) -> str:
     for start, end, name in DEVICE_TYPE_MAP:
         if start <= device_type <= end:
             return name
-    return "设备"
+    return "Device"

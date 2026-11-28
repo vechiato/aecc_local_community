@@ -10,7 +10,7 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-# 定义哪些字段作为 switch 暴露出去
+# Fields exposed as switch entities
 SWITCH_MAP = {
     "PlugInfoList": {
         "status": ("PlugStatus", "Switch"),
@@ -29,13 +29,12 @@ async def async_setup_entry(
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """从配置项中初始化设备, 并添加 switch 实体"""
+    """Set up switch entities for a config entry."""
     coordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
     device_sn = config_entry.data["device_sn"]
 
     switches = []
 
-    # 处理 Switch
     for data_type, field_map in SWITCH_MAP.items():
         raw_data = coordinator.data.get(data_type)
         if not raw_data:
@@ -133,7 +132,7 @@ class AECCSwitch(CoordinatorEntity, SwitchEntity):
         return self._get_current_item().get(self._path, 0) == 1
 
     async def async_turn_on(self, **kwargs):
-        """发送打开命令"""
+        """Send the turn-on command."""
         sn = (
             self._item.get("PlugSN")
             or self._item.get("ChargerSN")
@@ -141,12 +140,11 @@ class AECCSwitch(CoordinatorEntity, SwitchEntity):
         )
         if sn:
             _LOGGER.info(f"Turning on switch: {sn}")
-            # 假设 client 提供了 turn_on_plug 方法
             await self.coordinator.client.turn_on_switch(self._attr)
             await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs):
-        """发送关闭命令"""
+        """Send the turn-off command."""
         sn = (
             self._item.get("PlugSN")
             or self._item.get("ChargerSN")

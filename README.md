@@ -24,6 +24,8 @@ Discovers devices via mDNS/Zeroconf and communicates over a persistent local TCP
 4. Restart Home Assistant
 5. Go to **Settings → Devices & Services → Add Integration** and search for **AECC Local**
 
+Devices on your network are normally discovered automatically and show up under **Discovered**. If yours isn't (for example it's on a separate VLAN, or your network filters mDNS), add it by IP instead: **Add Integration → AECC Local (Community)**, then enter the datalogger's IP address and port (default 8080).
+
 ## Manual installation
 
 Copy `custom_components/aecc_local_community/` into your HA `custom_components/` directory and restart.
@@ -219,6 +221,7 @@ This makes it easy to diagnose silent register drops or mode changes not stickin
 ## Reliability
 
 - **Failure tolerance**: the integration holds the last known values for up to 5 consecutive poll failures (or 120 seconds) before marking entities unavailable. Transient network dropouts no longer cause flapping.
+- **Offline at startup**: if the device doesn't answer when Home Assistant starts (for example after a power cut, when Home Assistant boots before the battery), setup is retried automatically until it does, with no reload needed.
 - **SOC cleaning**: battery state-of-charge readings are validated against observable physics. Readings of 0% during active charge or discharge cycles, and impossible rate-of-change jumps, are rejected and replaced with the last accepted value.
 - **Startup SOC guard**: for the first 60 seconds after startup, a 0% battery reading with nothing earlier to compare against is held back and the sensor shows unknown. Some devices report a false 0% for 15–20 seconds while warming up. A battery that really is empty shows 0% once the window passes.
 - **Partial battery-list protection**: if a poll returns an empty battery list or omits a unit it previously reported, the last good data is kept for up to 3 polls. If the change persists, it's accepted as real (unit removed or replaced). A unit that reports without its SoC keeps its last value.
@@ -235,3 +238,7 @@ This makes it easy to diagnose silent register drops or mode changes not stickin
 - Requires the device to be on the same local network
 - TCP connection is persistent and shared across all entities for the same device
 - [docs/REGISTERS.md](docs/REGISTERS.md) is a reference copy of the inverter register map from [makstech/esphome-aecc](https://github.com/makstech/esphome-aecc) (GPL-3.0). Its addresses are the inverter's own Modbus registers, not the datalogger registers this integration uses
+
+## License
+
+MIT, see [LICENSE](LICENSE). Parts are ported from other MIT-licensed projects; their notices are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).

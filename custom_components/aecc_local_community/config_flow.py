@@ -38,6 +38,60 @@ class AeccLocalPluginConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> "AeccLocalOptionsFlow":
         return AeccLocalOptionsFlow(config_entry)
 
+    async def async_step_user(self, user_input: dict[str, Any] | None = None):
+        """Add a device by IP, for networks where its mDNS announcement doesn't arrive."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            ip, port = user_input["device_ip"].strip(), user_input["device_port"]
+            client = AECCDeviceClient(ip, port)
+            try:
+                data = await client.fetch_data()
+            finally:
+                await client.disconnect()
+            serials = [
+                str(u["StorageSN"])
+                for u in (data or {}).get("Storage_list") or []
+                if isinstance(u, dict) and u.get("StorageSN")
+            ]
+            if not data:
+                errors["base"] = "cannot_connect"
+            elif not serials:
+                errors["base"] = "no_serial"
+            elif set(serials) & self._async_current_ids():
+                return self.async_abort(reason="already_configured")
+            else:
+                # ponytail: mDNS announces one serial and we can't tell which unit
+                # it is, so take the first. The check above already stops a
+                # second entry for a system whose other unit is configured.
+                sn = serials[0]
+                await self.async_set_unique_id(sn)
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(
+                    title=sn,
+                    data={
+                        "host": ip,
+                        "port": port,
+                        "device_sn": sn,
+                        "device_ip": ip,
+                        "device_type": 0,  # only mDNS reports it; diagnostics-only
+                        "device_port": port,
+                        "friendlyName": sn,
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("device_ip"): str,
+                    vol.Required("device_port", default=8080): vol.All(
+                        vol.Coerce(int), vol.Range(min=1, max=65535)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
     async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo):
         if not discovery_info.name.startswith("SXD-mDNS-IF"):
             return self.async_abort(reason="not_aecc_device")
