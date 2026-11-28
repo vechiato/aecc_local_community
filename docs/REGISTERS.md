@@ -1,7 +1,7 @@
 <!--
 Reference copy of docs/REGISTERS.md from makstech/esphome-aecc
 (https://github.com/makstech/esphome-aecc, commit 5436c19, 2026-09-26),
-licensed GPL-3.0. Copied unmodified apart from this note and these changes:
+licensed GPL-3.0 (full text in docs/LICENSE-GPL-3.0). Copied unmodified apart from this note and these changes:
 - 0xFE08 relabelled as AC charge power and 0xFE1F (PV power) added, following
   makstech/esphome-aecc commit 3556259; that repo's own REGISTERS.md still
   says "losses".

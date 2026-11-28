@@ -4,6 +4,13 @@ Third-party notices
 Parts of this integration are ported from the projects below, used under
 the MIT License. Their copyright and permission notices follow.
 
+One documentation file is under a different license: docs/REGISTERS.md is a
+modified copy of the register map from makstech/esphome-aecc
+(https://github.com/makstech/esphome-aecc), licensed GPL-3.0. The full license
+text is in docs/LICENSE-GPL-3.0, and the changes are listed at the top of the
+file. It is reference documentation only: no code uses it, and it is not part
+of the integration Home Assistant installs. Everything else is MIT.
+
 -------------------------------------------------------------------------------
 aecc-battery-local
 https://github.com/StekkerDeal/aecc-battery-local
