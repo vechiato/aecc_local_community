@@ -1,4 +1,5 @@
 """Restart Data Logger button."""
+
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
@@ -9,7 +10,9 @@ from .const import DOMAIN
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
-    async_add_entities([AECCRestartDataloggerButton(coordinator, config_entry.data["device_sn"])])
+    async_add_entities(
+        [AECCRestartDataloggerButton(coordinator, config_entry.data["device_sn"])]
+    )
 
 
 class AECCRestartDataloggerButton(CoordinatorEntity, ButtonEntity):

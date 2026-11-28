@@ -1,12 +1,12 @@
+import logging
+
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.const import STATE_OFF, STATE_ON
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-import logging
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ SWITCH_MAP = {
     },
     "HotInfoList": {
         "status": ("HotStatus", "Switch"),
-    }
+    },
 }
 
 
@@ -29,7 +29,7 @@ async def async_setup_entry(
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """从配置项中初始化设备，并添加 switch 实体"""
+    """从配置项中初始化设备, 并添加 switch 实体"""
     coordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
     device_sn = config_entry.data["device_sn"]
 
@@ -58,7 +58,16 @@ async def async_setup_entry(
                         "is_interconnect": item.get("IsInterconnect"),
                     }
                     switches.append(
-                        AECCSwitch(coordinator, device_sn, item, data_type, key, path, name, attr)
+                        AECCSwitch(
+                            coordinator,
+                            device_sn,
+                            item,
+                            data_type,
+                            key,
+                            path,
+                            name,
+                            attr,
+                        )
                     )
 
     async_add_entities(switches)
@@ -84,11 +93,17 @@ class AECCSwitch(CoordinatorEntity, SwitchEntity):
             return f"aecc_{device_sn}_{self._data_type.lower()}_{self._key}"
 
     def _get_current_item(self):
-        raw = self.coordinator.data.get(self._data_type) if self.coordinator.data else None
+        raw = (
+            self.coordinator.data.get(self._data_type)
+            if self.coordinator.data
+            else None
+        )
         if raw is None:
             return {}
         if isinstance(raw, list):
-            sn_key = next((k for k in ("PlugSN", "ChargerSN", "HotSN") if k in self._item), None)
+            sn_key = next(
+                (k for k in ("PlugSN", "ChargerSN", "HotSN") if k in self._item), None
+            )
             if sn_key:
                 sn = self._item.get(sn_key)
                 for entry in raw:
@@ -99,7 +114,11 @@ class AECCSwitch(CoordinatorEntity, SwitchEntity):
 
     @property
     def name(self):
-        sn = self._item.get("PlugSN") or self._item.get("ChargerSN") or self._item.get("HotSN")
+        sn = (
+            self._item.get("PlugSN")
+            or self._item.get("ChargerSN")
+            or self._item.get("HotSN")
+        )
         if sn:
             return f"{sn} {self._key.replace('_', ' ').title()}"
         else:
@@ -115,15 +134,24 @@ class AECCSwitch(CoordinatorEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs):
         """发送打开命令"""
-        sn = self._item.get("PlugSN") or self._item.get("ChargerSN") or self._item.get("HotSN")
+        sn = (
+            self._item.get("PlugSN")
+            or self._item.get("ChargerSN")
+            or self._item.get("HotSN")
+        )
         if sn:
             _LOGGER.info(f"Turning on switch: {sn}")
             # 假设 client 提供了 turn_on_plug 方法
             await self.coordinator.client.turn_on_switch(self._attr)
             await self.coordinator.async_request_refresh()
+
     async def async_turn_off(self, **kwargs):
         """发送关闭命令"""
-        sn = self._item.get("PlugSN") or self._item.get("ChargerSN") or self._item.get("HotSN")
+        sn = (
+            self._item.get("PlugSN")
+            or self._item.get("ChargerSN")
+            or self._item.get("HotSN")
+        )
         if sn:
             _LOGGER.info(f"Turning off switch: {sn}")
             await self.coordinator.client.turn_off_switch(self._attr)
@@ -138,6 +166,7 @@ class AECCSwitch(CoordinatorEntity, SwitchEntity):
             "model": "smart load",
             "manufacturer": "AECC",
         }
+
     @property
-    def extra_state_attributes(self) :
+    def extra_state_attributes(self):
         return self._attr

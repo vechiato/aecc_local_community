@@ -35,11 +35,13 @@ class CleanerContext:
     raw_value: float
     last_accepted_value: float | None
     last_accepted_at: float | None  # time.monotonic() epoch
-    now: float                       # time.monotonic() of current poll
-    wall_power_w: float | None       # total battery activity power (abs used only)
+    now: float  # time.monotonic() of current poll
+    wall_power_w: float | None  # total battery activity power (abs used only)
     profile: dict[str, Any]
     seconds_since_first_poll: float | None = None  # None before the first valid frame
-    unit_status: int | None = None   # StorageStatus of the unit, None for system-level fields
+    unit_status: int | None = (
+        None  # StorageStatus of the unit, None for system-level fields
+    )
 
 
 def clean_soc(ctx: CleanerContext) -> float | None:
@@ -56,7 +58,11 @@ def clean_soc(ctx: CleanerContext) -> float | None:
     threshold_w = float(profile.get("soc_zero_reject_during_active_w", 100))
     max_rate = float(profile.get("soc_max_rate_pct_per_min", 4.0))
 
-    if raw == 0 and ctx.wall_power_w is not None and abs(ctx.wall_power_w) > threshold_w:
+    if (
+        raw == 0
+        and ctx.wall_power_w is not None
+        and abs(ctx.wall_power_w) > threshold_w
+    ):
         return None
 
     # A unit in StorageStatus 0 reports SOC 0 regardless of its charge (seen on a
@@ -128,7 +134,10 @@ def fill_missing_soc(data: dict, last_good: dict | None) -> None:
     """Carry a unit's last BatterySoc forward when a poll omits just that field."""
     last = storage_units(last_good)
     for sn, unit in storage_units(data).items():
-        if unit.get("BatterySoc") is None and last.get(sn, {}).get("BatterySoc") is not None:
+        if (
+            unit.get("BatterySoc") is None
+            and last.get(sn, {}).get("BatterySoc") is not None
+        ):
             unit["BatterySoc"] = last[sn]["BatterySoc"]
 
 

@@ -1,19 +1,25 @@
+import contextlib
 import logging
 
-from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.core import callback
-from homeassistant.util import dt as dt_util
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.const import (
-    UnitOfPower,
-    UnitOfEnergy,
-    UnitOfTemperature,
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    UnitOfEnergy,
+    UnitOfPower,
+    UnitOfTemperature,
 )
+from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity import EntityCategory
+from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
+
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,8 +75,9 @@ SENSOR_MAP = {
         "max_power": ("HotActvePowerMAX", UnitOfPower.WATT),
         "temperature": ("HotTEMP", UnitOfTemperature.CELSIUS),
         "max_temperature": ("HotTEMPMAX", UnitOfTemperature.CELSIUS),
-    }
+    },
 }
+
 
 def battery_power_w(summary: dict | None) -> float | None:
     """Signed system battery power, positive = charging: PV in minus what leaves both sockets.
@@ -102,9 +109,24 @@ _BALANCE_PATHS = {"BALANCE_IN": 1, "BALANCE_OUT": -1}
 ENERGY_SENSOR_DEFS = [
     ("solar_energy", "SSumInfoList", "TotalPVPower", "Solar Energy"),
     ("battery_charge_energy", "SSumInfoList", "BALANCE_IN", "Battery Charge Energy"),
-    ("battery_discharge_energy", "SSumInfoList", "BALANCE_OUT", "Battery Discharge Energy"),
-    ("battery_charge_energy", "Storage_list", "BatteryChargingPower", "Battery Charge Energy"),
-    ("battery_discharge_energy", "Storage_list", "BatteryDischargingPower", "Battery Discharge Energy"),
+    (
+        "battery_discharge_energy",
+        "SSumInfoList",
+        "BALANCE_OUT",
+        "Battery Discharge Energy",
+    ),
+    (
+        "battery_charge_energy",
+        "Storage_list",
+        "BatteryChargingPower",
+        "Battery Charge Energy",
+    ),
+    (
+        "battery_discharge_energy",
+        "Storage_list",
+        "BatteryDischargingPower",
+        "Battery Discharge Energy",
+    ),
 ]
 
 
@@ -128,7 +150,9 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                     if item.get(path) is None:
                         continue
                     sensors.append(
-                        AECCSensor(coordinator, device_sn, item, data_type, key, path, unit)
+                        AECCSensor(
+                            coordinator, device_sn, item, data_type, key, path, unit
+                        )
                     )
         else:
             item = raw_data
@@ -149,26 +173,45 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 if not sn or item.get(api_path) is None:
                     continue
                 sensors.append(
-                    AECCEnergySensor(coordinator, device_sn, data_type, api_path, key_suffix, label, sn=sn)
+                    AECCEnergySensor(
+                        coordinator,
+                        device_sn,
+                        data_type,
+                        api_path,
+                        key_suffix,
+                        label,
+                        sn=sn,
+                    )
                 )
         else:
-            value = battery_power_w(raw_data) if api_path in _BALANCE_PATHS else raw_data.get(api_path)
+            value = (
+                battery_power_w(raw_data)
+                if api_path in _BALANCE_PATHS
+                else raw_data.get(api_path)
+            )
             if value is not None:
                 sensors.append(
-                    AECCEnergySensor(coordinator, device_sn, data_type, api_path, key_suffix, label)
+                    AECCEnergySensor(
+                        coordinator, device_sn, data_type, api_path, key_suffix, label
+                    )
                 )
 
     if battery_power_w(coordinator.data.get("SSumInfoList")) is not None:
         sensors.append(AECCBatteryPowerSensor(coordinator, device_sn))
 
-    sensors.extend(_restore_missing_storage_sensors(hass, config_entry, coordinator, device_sn))
+    sensors.extend(
+        _restore_missing_storage_sensors(hass, config_entry, coordinator, device_sn)
+    )
 
     sensors.append(AECCLastUpdateSensor(coordinator, device_sn))
     sensors.append(AECCFailureCountSensor(coordinator, device_sn))
     if coordinator.wifi_rssi is not None:
         sensors.append(AECCWifiSignalSensor(coordinator, device_sn))
     if coordinator.telemetry is not None:
-        sensors.extend(AECCTelemetrySensor(coordinator, device_sn, *d) for d in TELEMETRY_SENSOR_DEFS)
+        sensors.extend(
+            AECCTelemetrySensor(coordinator, device_sn, *d)
+            for d in TELEMETRY_SENSOR_DEFS
+        )
 
     async_add_entities(sensors)
 
@@ -195,7 +238,7 @@ def _restore_missing_storage_sensors(hass, config_entry, coordinator, device_sn)
     for entry in er.async_entries_for_config_entry(registry, config_entry.entry_id):
         if entry.domain != "sensor" or not entry.unique_id.startswith(prefix):
             continue
-        rest = entry.unique_id[len(prefix):]
+        rest = entry.unique_id[len(prefix) :]
         key = next((k for k in known_keys if rest.endswith(f"_{k}")), None)
         if key is None:
             continue
@@ -205,16 +248,28 @@ def _restore_missing_storage_sensors(hass, config_entry, coordinator, device_sn)
         if key in field_map:
             path, unit = field_map[key]
             restored.append(
-                AECCSensor(coordinator, device_sn, {"StorageSN": sn}, "Storage_list", key, path, unit)
+                AECCSensor(
+                    coordinator,
+                    device_sn,
+                    {"StorageSN": sn},
+                    "Storage_list",
+                    key,
+                    path,
+                    unit,
+                )
             )
         else:
             _, data_type, api_path, label = energy_defs[key]
             restored.append(
-                AECCEnergySensor(coordinator, device_sn, data_type, api_path, key, label, sn=sn)
+                AECCEnergySensor(
+                    coordinator, device_sn, data_type, api_path, key, label, sn=sn
+                )
             )
 
     if restored:
-        _LOGGER.info("Restored %d sensor(s) for battery units missing at startup", len(restored))
+        _LOGGER.info(
+            "Restored %d sensor(s) for battery units missing at startup", len(restored)
+        )
     return restored
 
 
@@ -238,7 +293,11 @@ class AECCSensor(CoordinatorEntity, SensorEntity):
             return f"aecc_{device_sn}_{self._data_type.lower()}_{self._key}"
 
     def _get_current_item(self):
-        raw = self.coordinator.data.get(self._data_type) if self.coordinator.data else None
+        raw = (
+            self.coordinator.data.get(self._data_type)
+            if self.coordinator.data
+            else None
+        )
         if raw is None:
             return {}
         if isinstance(raw, list):
@@ -266,7 +325,11 @@ class AECCSensor(CoordinatorEntity, SensorEntity):
     @property
     def available(self):
         # A unit missing from a list shows unavailable rather than 0.
-        raw = self.coordinator.data.get(self._data_type) if self.coordinator.data else None
+        raw = (
+            self.coordinator.data.get(self._data_type)
+            if self.coordinator.data
+            else None
+        )
         if isinstance(raw, list) and not self._get_current_item():
             return False
         return super().available
@@ -274,14 +337,14 @@ class AECCSensor(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self):
         value = self._get_current_item().get(self._path)
-        _LOGGER.debug(f"Analysis key {self._path} value：{value}")
+        _LOGGER.debug(f"Analysis key {self._path} value: {value}")
         if value is None:
             # SOC withheld by the cleaner (startup warm-up) shows unknown, not 0%.
             return None if self._unit == PERCENTAGE else 0.0
         try:
             result = float(value)
         except (ValueError, TypeError):
-            _LOGGER.debug(f"Exception value：{value} is not a float, returning 0.0")
+            _LOGGER.debug(f"Exception value: {value} is not a float, returning 0.0")
             return 0.0
 
         if self._data_type == "Storage_list" and self._unit == UnitOfPower.WATT:
@@ -326,7 +389,9 @@ class AECCSensor(CoordinatorEntity, SensorEntity):
 class AECCEnergySensor(CoordinatorEntity, SensorEntity, RestoreEntity):
     """Cumulative energy sensor (kWh) derived by integrating a power sensor over time."""
 
-    def __init__(self, coordinator, device_sn, data_type, api_path, key_suffix, label, sn=None):
+    def __init__(
+        self, coordinator, device_sn, data_type, api_path, key_suffix, label, sn=None
+    ):
         super().__init__(coordinator)
         self._device_sn = device_sn
         self._data_type = data_type
@@ -345,20 +410,25 @@ class AECCEnergySensor(CoordinatorEntity, SensorEntity, RestoreEntity):
         await super().async_added_to_hass()
         last_state = await self.async_get_last_state()
         if last_state and last_state.state not in ("unknown", "unavailable"):
-            try:
+            with contextlib.suppress(ValueError, TypeError):
                 self._energy_kwh = float(last_state.state)
-            except (ValueError, TypeError):
-                pass
         self._last_update = dt_util.utcnow()
 
     def _get_power_w(self):
-        raw = self.coordinator.data.get(self._data_type) if self.coordinator.data else None
+        raw = (
+            self.coordinator.data.get(self._data_type)
+            if self.coordinator.data
+            else None
+        )
         if raw is None:
             return None
         if isinstance(raw, list):
             item = (
-                next((i for i in raw if any(i.get(k) == self._sn for k in SN_KEYS)), None)
-                if self._sn else (raw[0] if raw else None)
+                next(
+                    (i for i in raw if any(i.get(k) == self._sn for k in SN_KEYS)), None
+                )
+                if self._sn
+                else (raw[0] if raw else None)
             )
         else:
             item = raw
@@ -366,7 +436,11 @@ class AECCEnergySensor(CoordinatorEntity, SensorEntity, RestoreEntity):
             return None
         if self._api_path in _BALANCE_PATHS:
             power = battery_power_w(item)
-            return None if power is None else max(power * _BALANCE_PATHS[self._api_path], 0.0)
+            return (
+                None
+                if power is None
+                else max(power * _BALANCE_PATHS[self._api_path], 0.0)
+            )
         value = item.get(self._api_path)
         if value is None:
             return None
@@ -436,7 +510,9 @@ class AECCBatteryPowerSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return battery_power_w(self.coordinator.data.get("SSumInfoList") if self.coordinator.data else None)
+        return battery_power_w(
+            self.coordinator.data.get("SSumInfoList") if self.coordinator.data else None
+        )
 
     @property
     def device_info(self):
@@ -543,7 +619,9 @@ class AECCTelemetrySensor(CoordinatorEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator, device_sn: str, key: str, name: str, unit, enabled: bool) -> None:
+    def __init__(
+        self, coordinator, device_sn: str, key: str, name: str, unit, enabled: bool
+    ) -> None:
         super().__init__(coordinator)
         self._device_sn = device_sn
         self._key = key

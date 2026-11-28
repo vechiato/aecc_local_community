@@ -5,7 +5,7 @@ Produces a single JSON dump for bug triage:
 - Live coordinator state (commanded values, failure tracking)
 - Cleaner state snapshot (last accepted SOC values)
 - Last raw poll response (PII redacted)
-- Fresh control-register dump 3000–3130 fetched at download time
+- Fresh control-register dump 3000-3130 fetched at download time
 - Last 20 control writes with payloads and verify outcomes
 """
 
@@ -37,12 +37,35 @@ _LOGGER = logging.getLogger(__name__)
 
 _REDACT_KEYS = {
     # Known AECC protocol fields
-    "host", "serial", "device_serial", "StorageSN", "datalogSn", "deviceSn",
-    "device_ip", "device_sn", "friendlyName",
+    "host",
+    "serial",
+    "device_serial",
+    "StorageSN",
+    "datalogSn",
+    "deviceSn",
+    "device_ip",
+    "device_sn",
+    "friendlyName",
     # Defensive: prevent leaking credentials if future firmware returns them
-    "password", "Password", "token", "Token", "secret", "api_key", "apiKey",
-    "email", "ssid", "SSID", "wifi_password", "wifiPassword", "WifiPassword",
-    "mac", "MAC", "mac_address", "macAddress", "latitude", "longitude",
+    "password",
+    "Password",
+    "token",
+    "Token",
+    "secret",
+    "api_key",
+    "apiKey",
+    "email",
+    "ssid",
+    "SSID",
+    "wifi_password",
+    "wifiPassword",
+    "WifiPassword",
+    "mac",
+    "MAC",
+    "mac_address",
+    "macAddress",
+    "latitude",
+    "longitude",
 }
 
 _KEY_REGISTER_LABELS: dict[str, str] = {
@@ -69,7 +92,10 @@ async def async_get_config_entry_diagnostics(
         # Not loaded (disabled, e.g. a secondary unit already reported by its primary,
         # or failed setup): there is no coordinator to describe.
         return {
-            "integration": {"domain": DOMAIN, "version": await _read_integration_version(hass)},
+            "integration": {
+                "domain": DOMAIN,
+                "version": await _read_integration_version(hass),
+            },
             "entry": {"state": entry.state.value, "disabled_by": entry.disabled_by},
         }
     coordinator: AECCDataUpdateCoordinator = entry_data["coordinator"]
@@ -98,11 +124,13 @@ async def async_get_config_entry_diagnostics(
             "consecutive_failures": coordinator.consecutive_failures,
             "last_successful_update": (
                 coordinator.last_successful_update.isoformat()
-                if coordinator.last_successful_update else None
+                if coordinator.last_successful_update
+                else None
             ),
             "last_failed_update": (
                 coordinator.last_failed_update.isoformat()
-                if coordinator.last_failed_update else None
+                if coordinator.last_failed_update
+                else None
             ),
             "last_failure_reason": coordinator.last_failure_reason,
             "commanded_operating_mode": coordinator.commanded_operating_mode,
@@ -119,7 +147,8 @@ async def async_get_config_entry_diagnostics(
             "modbus_telemetry": coordinator.telemetry,
             "last_datalogger_restart_at": (
                 coordinator.last_datalogger_restart_at.isoformat()
-                if coordinator.last_datalogger_restart_at else None
+                if coordinator.last_datalogger_restart_at
+                else None
             ),
             "last_datalogger_restart_sent": coordinator.last_datalogger_restart_sent,
         },
@@ -160,8 +189,13 @@ async def _fetch_control_registers(
         if section["error"] is None:
             section["error"] = "wide read returned no response"
         try:
-            resp = await coordinator.client.get_control_parameters(_REGISTER_RANGE_FALLBACK)
-            section["range"] = [_REGISTER_RANGE_FALLBACK[0], _REGISTER_RANGE_FALLBACK[-1]]
+            resp = await coordinator.client.get_control_parameters(
+                _REGISTER_RANGE_FALLBACK
+            )
+            section["range"] = [
+                _REGISTER_RANGE_FALLBACK[0],
+                _REGISTER_RANGE_FALLBACK[-1],
+            ]
         except Exception as exc:
             section["error"] = f"{section['error']}; fallback also failed: {exc}"
             return section
@@ -169,7 +203,12 @@ async def _fetch_control_registers(
             section["error"] = f"{section['error']}; fallback returned no response"
             return section
 
-    params = resp.get("ControlInfo") or resp.get("GetParameters") or resp.get("Parameters") or {}
+    params = (
+        resp.get("ControlInfo")
+        or resp.get("GetParameters")
+        or resp.get("Parameters")
+        or {}
+    )
     if not isinstance(params, dict):
         section["error"] = f"unexpected response shape: {type(params).__name__}"
         return section

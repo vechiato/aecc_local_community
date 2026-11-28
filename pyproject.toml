@@ -8,6 +8,8 @@ ignore = [
   "PLR2004",  # protocol magic numbers are normal here
   "PLR0913",  # wide constructors
   "PLR0917",
+  "PLR0912",  # HA core ignores branch counts too
+  "ASYNC109", # explicit per-request timeouts are part of the TCP client API
 ]
 
 [tool.codespell]
