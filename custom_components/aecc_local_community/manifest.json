@@ -1,6 +1,7 @@
 {
   "domain": "aecc_local_community",
   "name": "AECC Local (Community)",
+  "categories": ["energy.solar_batteries", "energy.ev_charging", "plugs_switches"],
   "codeowners": ["@vechiato"],
   "config_flow": true,
   "dependencies": [],
