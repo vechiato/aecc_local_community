@@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, MODE_SELF_CONSUMPTION, MODE_CUSTOM
+from .const import DOMAIN
 from .coordinator import AECCDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,7 +25,9 @@ async def async_setup_entry(
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: AECCDataUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
+    coordinator: AECCDataUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id][
+        "coordinator"
+    ]
     # Any mode replaces the app schedule's first slot, so don't offer it when an app schedule exists.
     if coordinator.has_app_schedule:
         _LOGGER.info("App schedule found; Operating Mode not created")
@@ -81,7 +83,11 @@ class AECCOperatingModeSelect(CoordinatorEntity, SelectEntity, RestoreEntity):
 
     @property
     def device_info(self):
-        return {"identifiers": {(DOMAIN, self._device_sn)}, "name": self._device_sn, "manufacturer": "AECC"}
+        return {
+            "identifiers": {(DOMAIN, self._device_sn)},
+            "name": self._device_sn,
+            "manufacturer": "AECC",
+        }
 
     async def async_select_option(self, option: str) -> None:
         _LOGGER.info("Operating mode selected: %s", option)
@@ -109,7 +115,9 @@ class AECCOperatingModeSelect(CoordinatorEntity, SelectEntity, RestoreEntity):
             return
 
         if option == "Charge":
-            power = _clamp(int(self.coordinator.commanded_charge_power or 800), 100, 1200)
+            power = _clamp(
+                int(self.coordinator.commanded_charge_power or 800), 100, 1200
+            )
             success = await self.coordinator.async_set_battery_control("Charge", power)
             if success:
                 self.coordinator._commanded_direction = "Charge"
@@ -122,8 +130,12 @@ class AECCOperatingModeSelect(CoordinatorEntity, SelectEntity, RestoreEntity):
             return
 
         if option == "Discharge":
-            power = _clamp(int(self.coordinator.commanded_discharge_power or 800), 100, 1200)
-            success = await self.coordinator.async_set_battery_control("Discharge", power)
+            power = _clamp(
+                int(self.coordinator.commanded_discharge_power or 800), 100, 1200
+            )
+            success = await self.coordinator.async_set_battery_control(
+                "Discharge", power
+            )
             if success:
                 self.coordinator._commanded_direction = "Discharge"
                 self.coordinator.commanded_discharge_power = power

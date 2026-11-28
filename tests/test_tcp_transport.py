@@ -2,6 +2,7 @@
 
 Drives the real client against a local asyncio TCP server.
 """
+
 import asyncio
 import importlib
 import json
@@ -11,7 +12,9 @@ from pathlib import Path
 
 # Import the transport modules without running the package __init__ (needs HA).
 _pkg = types.ModuleType("aecc")
-_pkg.__path__ = [str(Path(__file__).parents[1] / "custom_components/aecc_local_community")]
+_pkg.__path__ = [
+    str(Path(__file__).parents[1] / "custom_components/aecc_local_community")
+]
 sys.modules["aecc"] = _pkg
 tcp_client = importlib.import_module("aecc.tcp_client")
 tcp_manager = importlib.import_module("aecc.tcp_manager")
@@ -19,7 +22,16 @@ tcp_client._REPLY_TIMEOUT = 0.3
 
 
 def reply(req, **extra):
-    return (json.dumps({"SerialNumber": req["SerialNumber"], "Echo": req.get("Get") or req.get("Set"), **extra}) + "\n").encode()
+    return (
+        json.dumps(
+            {
+                "SerialNumber": req["SerialNumber"],
+                "Echo": req.get("Get") or req.get("Set"),
+                **extra,
+            }
+        )
+        + "\n"
+    ).encode()
 
 
 async def serve(handler):
@@ -33,6 +45,7 @@ async def serve(handler):
         async def pump():
             while line := await reader.readline():
                 await queue.put(json.loads(line))
+
         pump_task = asyncio.create_task(pump())
         try:
             await handler(queue, writer)
@@ -77,8 +90,13 @@ async def test_concurrent_requests_do_not_cross():
 
     server, port, _ = await serve(handler)
     c = tcp_client.AECCDeviceClient("127.0.0.1", port)
-    a, b = await asyncio.gather(c.fetch_data(), c.set_control_parameters({"3023": "10"}))
-    assert a["Echo"] == "EnergyParameter" and b["Echo"] == "Energycontrolparameters", (a, b)
+    a, b = await asyncio.gather(
+        c.fetch_data(), c.set_control_parameters({"3023": "10"})
+    )
+    assert a["Echo"] == "EnergyParameter" and b["Echo"] == "Energycontrolparameters", (
+        a,
+        b,
+    )
     await c.disconnect()
     server.close()
 
@@ -101,7 +119,9 @@ async def test_silent_socket_is_recycled():
 async def test_wifi_rssi():
     async def handler(q, w):
         req = await q.get()
-        assert req["RegDeviceManagementAddr"] == [76], req  # never the credential registers
+        assert req["RegDeviceManagementAddr"] == [76], (
+            req
+        )  # never the credential registers
         w.write(reply(req, ControlInfo={"76": "-61"}))
         await w.drain()
         req = await q.get()

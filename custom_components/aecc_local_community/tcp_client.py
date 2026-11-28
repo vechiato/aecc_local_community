@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import struct
-from typing import Any, Dict, Optional
+from typing import Any
 
 from .tcp_manager import READ_TIMEOUT_SUSPECT_THRESHOLD, TCPClientManager
 
@@ -11,7 +11,9 @@ _LOGGER = logging.getLogger(__name__)
 _REPLY_TIMEOUT = 10  # seconds
 _PROBE_TIMEOUT = 3  # DeviceManagement: some firmware never answers it
 _REG_WIFI_RSSI = 76  # DeviceManagement register: Wi-Fi signal in dBm
-_REG_DATALOGGER_RESTART = "32"  # DeviceManagement register: write 1 to reboot the logger
+_REG_DATALOGGER_RESTART = (
+    "32"  # DeviceManagement register: write 1 to reboot the logger
+)
 _RESTART_REPLY_TIMEOUT = 2  # the logger usually drops the socket before replying
 _DECODER = json.JSONDecoder()
 
@@ -25,6 +27,7 @@ _MODBUS_TIMEOUT = 3
 
 def decode_telemetry(words: list[int]) -> dict[str, int]:
     """Named values from the 65030 block. 32-bit values are low word first."""
+
     def i16(reg: int) -> int:
         v = words[reg - MODBUS_BLOCK_START]
         return v - 0x10000 if v >= 0x8000 else v
@@ -62,49 +65,72 @@ class AECCDeviceClient:
 
     # ── Public API ────────────────────────────────────────────────────────────
 
-    async def fetch_data(self) -> Optional[Dict[str, Any]]:
+    async def fetch_data(self) -> dict[str, Any] | None:
         return await self._request("Get", "EnergyParameter")
 
-    async def get_control_parameters(self, register_addrs: list) -> Optional[Dict[str, Any]]:
-        return await self._request("Get", "Energycontrolparameters", {"RegControlAddr": register_addrs})
+    async def get_control_parameters(
+        self, register_addrs: list
+    ) -> dict[str, Any] | None:
+        return await self._request(
+            "Get", "Energycontrolparameters", {"RegControlAddr": register_addrs}
+        )
 
-    async def set_control_parameters(self, register_values: dict) -> Optional[Dict[str, Any]]:
+    async def set_control_parameters(
+        self, register_values: dict
+    ) -> dict[str, Any] | None:
         _LOGGER.debug("SET control registers: %s", register_values)
-        return await self._request("Set", "Energycontrolparameters", {"SetControlInfo": register_values})
+        return await self._request(
+            "Set", "Energycontrolparameters", {"SetControlInfo": register_values}
+        )
 
     async def send_switch_command(self, attr, switch=False) -> bool:
         """Switch a sub-device (smart plug etc.) on or off."""
-        data = await self._request("Set", "SubDeviceControl", {
-            "ControlsParameter": {
-                "DevTypeClass": 0x200,
-                "DevAddr": attr["dev_addr"],
-                "IsThirdParty": attr["is_third_party"],
-                "CommSerialNum": 963,
-                "DevType": 200,
-                "Param": {"Switch": 1 if switch else 0, "IsInterconnect": 0},
-            }
-        })
+        data = await self._request(
+            "Set",
+            "SubDeviceControl",
+            {
+                "ControlsParameter": {
+                    "DevTypeClass": 0x200,
+                    "DevAddr": attr["dev_addr"],
+                    "IsThirdParty": attr["is_third_party"],
+                    "CommSerialNum": 963,
+                    "DevType": 200,
+                    "Param": {"Switch": 1 if switch else 0, "IsInterconnect": 0},
+                }
+            },
+        )
         if data is not None and "succeed" in str(data):
             return True
         _LOGGER.warning("Switch command failed: %s", data)
         return False
 
-    async def get_wifi_rssi(self) -> Optional[int]:
+    async def get_wifi_rssi(self) -> int | None:
         """Wi-Fi signal in dBm, or None if the device doesn't report it.
 
         Only register 76 is requested. The same command also exposes the
         device's Wi-Fi credentials, which must never be read.
         """
         data = await self._request(
-            "Get", "DeviceManagement", {"RegDeviceManagementAddr": [_REG_WIFI_RSSI]},
-            timeout=_PROBE_TIMEOUT, quiet=True,
+            "Get",
+            "DeviceManagement",
+            {"RegDeviceManagementAddr": [_REG_WIFI_RSSI]},
+            timeout=_PROBE_TIMEOUT,
+            quiet=True,
         )
         if not data:
             return None
         # Firmware differs on the container key.
         params = next(
-            (data[k] for k in ("DeviceManagementInfo", "ControlInfo", "Parameters", "GetParameters")
-             if isinstance(data.get(k), dict)),
+            (
+                data[k]
+                for k in (
+                    "DeviceManagementInfo",
+                    "ControlInfo",
+                    "Parameters",
+                    "GetParameters",
+                )
+                if isinstance(data.get(k), dict)
+            ),
             {},
         )
         value = params.get(str(_REG_WIFI_RSSI), params.get(_REG_WIFI_RSSI))
@@ -137,15 +163,19 @@ class AECCDeviceClient:
                 _LOGGER.warning("Could not send datalogger restart: %s", e)
                 return False
             try:
-                reply = await self._read_reply(reader, self.serial_number, _RESTART_REPLY_TIMEOUT)
+                reply = await self._read_reply(
+                    reader, self.serial_number, _RESTART_REPLY_TIMEOUT
+                )
                 _LOGGER.info("Datalogger restart reply: %s", reply)
             except (_ReadTimeout, OSError, asyncio.IncompleteReadError):
-                _LOGGER.debug("No reply to datalogger restart (expected while it reboots)")
+                _LOGGER.debug(
+                    "No reply to datalogger restart (expected while it reboots)"
+                )
             finally:
                 await mgr.close()
             return True
 
-    async def read_modbus_block(self, start: int, count: int) -> Optional[list[int]]:
+    async def read_modbus_block(self, start: int, count: int) -> list[int] | None:
         """Read holding registers over Modbus TCP, or None on refusal or no reply.
 
         A short connection of its own: the shared socket's buffer only holds JSON.
@@ -159,22 +189,34 @@ class AECCDeviceClient:
                     reader, writer = await asyncio.open_connection(self.host, self.port)
                     writer.write(struct.pack(">HHHBBHH", 1, 0, 6, 1, 3, start, count))
                     await writer.drain()
-                    _tid, _proto, length = struct.unpack(">HHH", await reader.readexactly(6))
-                    body = await reader.readexactly(length)  # unit id, function, payload
+                    _tid, _proto, length = struct.unpack(
+                        ">HHH", await reader.readexactly(6)
+                    )
+                    body = await reader.readexactly(
+                        length
+                    )  # unit id, function, payload
                 if body[1] & 0x80:
-                    _LOGGER.debug("Modbus %d x%d refused, exception %d", start, count, body[2])
+                    _LOGGER.debug(
+                        "Modbus %d x%d refused, exception %d", start, count, body[2]
+                    )
                     return None
                 if body[2] != 2 * count:
                     return None
-                return list(struct.unpack(f">{count}H", body[3:3 + 2 * count]))
-            except (TimeoutError, OSError, asyncio.IncompleteReadError, struct.error, IndexError) as e:
+                return list(struct.unpack(f">{count}H", body[3 : 3 + 2 * count]))
+            except (
+                TimeoutError,
+                OSError,
+                asyncio.IncompleteReadError,
+                struct.error,
+                IndexError,
+            ) as e:
                 _LOGGER.debug("Modbus %d x%d failed: %r", start, count, e)
                 return None
             finally:
                 if writer is not None:
                     writer.close()
 
-    async def get_telemetry(self) -> Optional[dict[str, int]]:
+    async def get_telemetry(self) -> dict[str, int] | None:
         words = await self.read_modbus_block(MODBUS_BLOCK_START, MODBUS_BLOCK_COUNT)
         return decode_telemetry(words) if words else None
 
@@ -187,9 +229,13 @@ class AECCDeviceClient:
     # ── Transport ─────────────────────────────────────────────────────────────
 
     async def _request(
-        self, verb: str, command: str, extra: dict | None = None,
-        timeout: float = _REPLY_TIMEOUT, quiet: bool = False,
-    ) -> Optional[Dict[str, Any]]:
+        self,
+        verb: str,
+        command: str,
+        extra: dict | None = None,
+        timeout: float = _REPLY_TIMEOUT,
+        quiet: bool = False,
+    ) -> dict[str, Any] | None:
         """Send one request and return its reply, or None on any failure.
 
         quiet: log a missing reply at debug level, for optional probes.
@@ -199,7 +245,12 @@ class AECCDeviceClient:
             # Fresh serial per request, so a late reply to an earlier one is
             # recognisably not ours.
             self.serial_number += 1
-            payload = {verb: command, "SerialNumber": self.serial_number, "CommandSource": "Web", **(extra or {})}
+            payload = {
+                verb: command,
+                "SerialNumber": self.serial_number,
+                "CommandSource": "Web",
+                **(extra or {}),
+            }
             try:
                 reader, writer = await mgr.get_reader_writer()
                 writer.write(json.dumps(payload).encode() + b"\n")
@@ -212,11 +263,17 @@ class AECCDeviceClient:
                 _LOGGER.log(
                     logging.DEBUG if quiet else logging.WARNING,
                     "%s %s: no reply within %ss (%d in a row)",
-                    verb, command, timeout, mgr.read_timeout_streak,
+                    verb,
+                    command,
+                    timeout,
+                    mgr.read_timeout_streak,
                 )
                 if mgr.read_timeout_streak >= READ_TIMEOUT_SUSPECT_THRESHOLD:
                     # Likely half-open: close it so the next request reconnects.
-                    _LOGGER.warning("Recycling socket after %d silent reads", mgr.read_timeout_streak)
+                    _LOGGER.warning(
+                        "Recycling socket after %d silent reads",
+                        mgr.read_timeout_streak,
+                    )
                     await mgr.close()
                     mgr.read_timeout_streak = 0
                 return None
@@ -227,7 +284,10 @@ class AECCDeviceClient:
                 mgr.note_failure()
                 _LOGGER.warning(
                     "%s %s connection error: %s; reconnecting after %.0fs cooldown",
-                    verb, command, e, cooldown,
+                    verb,
+                    command,
+                    e,
+                    cooldown,
                 )
                 await asyncio.sleep(cooldown)
                 try:
@@ -239,7 +299,9 @@ class AECCDeviceClient:
                 _LOGGER.error("%s %s error: %s", verb, command, e, exc_info=True)
                 return None
 
-    async def _read_reply(self, reader: asyncio.StreamReader, expected_serial: int, timeout: float) -> Dict[str, Any]:
+    async def _read_reply(
+        self, reader: asyncio.StreamReader, expected_serial: int, timeout: float
+    ) -> dict[str, Any]:
         """Return the reply matching ``expected_serial``.
 
         Replies are decoded one whole JSON object at a time from a buffer that
@@ -263,7 +325,11 @@ class AECCDeviceClient:
                         serial = data.get("SerialNumber")
                         # str(): tolerate firmware echoing the serial as a string.
                         if serial is not None and str(serial) != str(expected_serial):
-                            _LOGGER.debug("Discarding stale reply serial %s, expected %s", serial, expected_serial)
+                            _LOGGER.debug(
+                                "Discarding stale reply serial %s, expected %s",
+                                serial,
+                                expected_serial,
+                            )
                             continue
                         return data
                     chunk = await reader.read(4096)

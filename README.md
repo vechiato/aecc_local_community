@@ -1,5 +1,7 @@
 # AECC Local (Community)
 
+<img src="custom_components/aecc_local_community/brand/icon.png" alt="AECC Local" width="96">
+
 Community Home Assistant integration for AECC energy management devices (inverters, batteries, EV chargers, smart plugs, hot water controllers).
 
 Discovers devices via mDNS/Zeroconf and communicates over a persistent local TCP connection — no cloud required.

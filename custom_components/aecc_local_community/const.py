@@ -1,4 +1,4 @@
-DOMAIN="aecc_local_community"
+DOMAIN = "aecc_local_community"
 LOGGER_NAME = "custom_components.aecc_local_community"
 
 CONF_POLL_INTERVAL = "poll_interval"
@@ -12,21 +12,21 @@ FAILURE_TOLERANCE = 5
 DATA_HOLD_SECONDS = 120
 
 # ── Control register addresses ────────────────────────────────────────────────
-REG_EMS_ENABLE = "3000"       # 0 = off, 1 = on
-REG_CONTROL_TIME1 = "3003"    # Power/direction time-slot (CSV string)
-REG_SCHEDULE_MODE = "3020"    # 3 = AI self-consumption, 6 = custom schedule
+REG_EMS_ENABLE = "3000"  # 0 = off, 1 = on
+REG_CONTROL_TIME1 = "3003"  # Power/direction time-slot (CSV string)
+REG_SCHEDULE_MODE = "3020"  # 3 = AI self-consumption, 6 = custom schedule
 REG_AI_SMART_CHARGE = "3021"  # 0 = off, 1 = on
-REG_AI_SMART_DISC = "3022"    # 0 = off, 1 = on
-REG_MIN_SOC = "3023"          # Minimum discharge SOC (%)
-REG_MAX_SOC = "3024"          # Maximum charge SOC (%)
-REG_CUSTOM_MODE = "3030"      # 0 = off, 1 = on
-# Vendor-app schedule slots 1–16: "on,start,end,?,power,scene,0,0,0,charge_soc,discharge_soc"
+REG_AI_SMART_DISC = "3022"  # 0 = off, 1 = on
+REG_MIN_SOC = "3023"  # Minimum discharge SOC (%)
+REG_MAX_SOC = "3024"  # Maximum charge SOC (%)
+REG_CUSTOM_MODE = "3030"  # 0 = off, 1 = on
+# Vendor-app schedule slots 1-16: "on,start,end,?,power,scene,0,0,0,charge_soc,discharge_soc"
 REG_SLOTS = [str(r) for r in range(3003, 3019)]
-SLOT_SCENE_PEAKS = "0"        # scene field: 0 = Peaks, 1 = Troughs, 3 = Smart Linkage
+SLOT_SCENE_PEAKS = "0"  # scene field: 0 = Peaks, 1 = Troughs, 3 = Smart Linkage
 SLOT_SCENE_TROUGHS = "1"
 SLOT_SCENE_SMART = "3"
-SLOT_CHARGE_SOC = 9           # field index of the slot's charge SoC
-SLOT_DISCHARGE_SOC = 10       # field index of the slot's discharge SoC
+SLOT_CHARGE_SOC = 9  # field index of the slot's charge SoC
+SLOT_DISCHARGE_SOC = 10  # field index of the slot's discharge SoC
 
 # Disabled/idle time slot — clears any active schedule slot
 SLOT_DISABLED = "0,00:00,00:00,0,0,0,0,0,0,100,10"
@@ -37,7 +37,7 @@ MODE_CUSTOM = "Custom / Manual"
 MODE_DISABLED = "Disabled"
 
 # ── Power limits ──────────────────────────────────────────────────────────────
-MAX_CHARGE_POWER_W = 800   # conservative default; increase at your own risk
+MAX_CHARGE_POWER_W = 800  # conservative default; increase at your own risk
 MAX_DISCHARGE_POWER_W = 800
 
 DEVICE_TYPE_MAP = [
@@ -50,6 +50,8 @@ DEVICE_TYPE_MAP = [
     (150, 155, "热水控制器"),
     (156, 160, "继电器"),
 ]
+
+
 def get_device_type_name(device_type: int) -> str:
     for start, end, name in DEVICE_TYPE_MAP:
         if start <= device_type <= end:

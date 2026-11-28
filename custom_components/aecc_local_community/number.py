@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
@@ -24,24 +25,32 @@ async def async_setup_entry(
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: AECCDataUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
+    coordinator: AECCDataUpdateCoordinator = hass.data[DOMAIN][config_entry.entry_id][
+        "coordinator"
+    ]
     device_sn = config_entry.data["device_sn"]
 
-    async_add_entities([
-        AECCMinSoc(coordinator, config_entry, device_sn),
-        AECCMaxSoc(coordinator, config_entry, device_sn),
-    ])
+    async_add_entities(
+        [
+            AECCMinSoc(coordinator, config_entry, device_sn),
+            AECCMaxSoc(coordinator, config_entry, device_sn),
+        ]
+    )
     # The power sliders only feed Operating Mode, which is not created alongside an app schedule.
     if not coordinator.has_app_schedule:
-        async_add_entities([
-            AECCChargePowerSlider(coordinator, config_entry, device_sn),
-            AECCDischargePowerSlider(coordinator, config_entry, device_sn),
-        ])
-    async_add_entities([
-        cls(coordinator, config_entry, device_sn)
-        for cls in (AECCTroughChargeTarget, AECCDayReserve)
-        if getattr(coordinator, cls._soc_attr) is not None
-    ])
+        async_add_entities(
+            [
+                AECCChargePowerSlider(coordinator, config_entry, device_sn),
+                AECCDischargePowerSlider(coordinator, config_entry, device_sn),
+            ]
+        )
+    async_add_entities(
+        [
+            cls(coordinator, config_entry, device_sn)
+            for cls in (AECCTroughChargeTarget, AECCDayReserve)
+            if getattr(coordinator, cls._soc_attr) is not None
+        ]
+    )
 
 
 def _clamp(value: float, minimum: float, maximum: float) -> float:
@@ -61,7 +70,12 @@ class AECCMinSoc(CoordinatorEntity, NumberEntity, RestoreEntity):
     _attr_native_step = 5
     _attr_mode = NumberMode.SLIDER
 
-    def __init__(self, coordinator: AECCDataUpdateCoordinator, config_entry: ConfigEntry, device_sn: str) -> None:
+    def __init__(
+        self,
+        coordinator: AECCDataUpdateCoordinator,
+        config_entry: ConfigEntry,
+        device_sn: str,
+    ) -> None:
         super().__init__(coordinator)
         self._device_sn = device_sn
         self._attr_unique_id = f"aecc_{device_sn}_min_soc"
@@ -76,14 +90,12 @@ class AECCMinSoc(CoordinatorEntity, NumberEntity, RestoreEntity):
 
         last_state = await self.async_get_last_state()
         if last_state is not None:
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 self._commanded = _clamp(
                     float(last_state.state),
                     self._attr_native_min_value,
                     self._attr_native_max_value,
                 )
-            except (TypeError, ValueError):
-                pass
 
     @property
     def native_value(self) -> float:
@@ -91,7 +103,11 @@ class AECCMinSoc(CoordinatorEntity, NumberEntity, RestoreEntity):
 
     @property
     def device_info(self):
-        return {"identifiers": {(DOMAIN, self._device_sn)}, "name": self._device_sn, "manufacturer": "AECC"}
+        return {
+            "identifiers": {(DOMAIN, self._device_sn)},
+            "name": self._device_sn,
+            "manufacturer": "AECC",
+        }
 
     async def async_set_native_value(self, value: float) -> None:
         soc = int(value)
@@ -116,7 +132,12 @@ class AECCMaxSoc(CoordinatorEntity, NumberEntity, RestoreEntity):
     _attr_native_step = 1
     _attr_mode = NumberMode.SLIDER
 
-    def __init__(self, coordinator: AECCDataUpdateCoordinator, config_entry: ConfigEntry, device_sn: str) -> None:
+    def __init__(
+        self,
+        coordinator: AECCDataUpdateCoordinator,
+        config_entry: ConfigEntry,
+        device_sn: str,
+    ) -> None:
         super().__init__(coordinator)
         self._device_sn = device_sn
         self._attr_unique_id = f"aecc_{device_sn}_max_soc"
@@ -131,14 +152,12 @@ class AECCMaxSoc(CoordinatorEntity, NumberEntity, RestoreEntity):
 
         last_state = await self.async_get_last_state()
         if last_state is not None:
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 self._commanded = _clamp(
                     float(last_state.state),
                     self._attr_native_min_value,
                     self._attr_native_max_value,
                 )
-            except (TypeError, ValueError):
-                pass
 
     @property
     def native_value(self) -> float:
@@ -146,7 +165,11 @@ class AECCMaxSoc(CoordinatorEntity, NumberEntity, RestoreEntity):
 
     @property
     def device_info(self):
-        return {"identifiers": {(DOMAIN, self._device_sn)}, "name": self._device_sn, "manufacturer": "AECC"}
+        return {
+            "identifiers": {(DOMAIN, self._device_sn)},
+            "name": self._device_sn,
+            "manufacturer": "AECC",
+        }
 
     async def async_set_native_value(self, value: float) -> None:
         soc = int(value)
@@ -171,7 +194,12 @@ class _PassivePowerSlider(CoordinatorEntity, NumberEntity, RestoreEntity):
     _coordinator_attr: str = ""
     _default: int = 800
 
-    def __init__(self, coordinator: AECCDataUpdateCoordinator, config_entry: ConfigEntry, device_sn: str) -> None:
+    def __init__(
+        self,
+        coordinator: AECCDataUpdateCoordinator,
+        config_entry: ConfigEntry,
+        device_sn: str,
+    ) -> None:
         super().__init__(coordinator)
         self._device_sn = device_sn
         self._commanded: float = self._default
@@ -180,14 +208,12 @@ class _PassivePowerSlider(CoordinatorEntity, NumberEntity, RestoreEntity):
         await super().async_added_to_hass()
         last_state = await self.async_get_last_state()
         if last_state is not None:
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 self._commanded = _clamp(
                     float(last_state.state),
                     self._attr_native_min_value,
                     self._attr_native_max_value,
                 )
-            except (TypeError, ValueError):
-                pass
         setattr(self.coordinator, self._coordinator_attr, int(self._commanded))
 
     @property
@@ -196,10 +222,16 @@ class _PassivePowerSlider(CoordinatorEntity, NumberEntity, RestoreEntity):
 
     @property
     def device_info(self):
-        return {"identifiers": {(DOMAIN, self._device_sn)}, "name": self._device_sn, "manufacturer": "AECC"}
+        return {
+            "identifiers": {(DOMAIN, self._device_sn)},
+            "name": self._device_sn,
+            "manufacturer": "AECC",
+        }
 
     async def async_set_native_value(self, value: float) -> None:
-        power = int(_clamp(value, self._attr_native_min_value, self._attr_native_max_value))
+        power = int(
+            _clamp(value, self._attr_native_min_value, self._attr_native_max_value)
+        )
         self._commanded = power
         setattr(self.coordinator, self._coordinator_attr, power)
         self.async_write_ha_state()
@@ -247,7 +279,12 @@ class _AppSlotSoc(CoordinatorEntity, NumberEntity):
     _soc_attr: str = ""
     _setter: str = ""
 
-    def __init__(self, coordinator: AECCDataUpdateCoordinator, config_entry: ConfigEntry, device_sn: str) -> None:
+    def __init__(
+        self,
+        coordinator: AECCDataUpdateCoordinator,
+        config_entry: ConfigEntry,
+        device_sn: str,
+    ) -> None:
         super().__init__(coordinator)
         self._device_sn = device_sn
         self._attr_unique_id = f"aecc_{device_sn}_{self._soc_attr}"
@@ -258,7 +295,11 @@ class _AppSlotSoc(CoordinatorEntity, NumberEntity):
 
     @property
     def device_info(self):
-        return {"identifiers": {(DOMAIN, self._device_sn)}, "name": self._device_sn, "manufacturer": "AECC"}
+        return {
+            "identifiers": {(DOMAIN, self._device_sn)},
+            "name": self._device_sn,
+            "manufacturer": "AECC",
+        }
 
     async def async_set_native_value(self, value: float) -> None:
         if await getattr(self.coordinator, self._setter)(int(value)):

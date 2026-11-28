@@ -1,43 +1,41 @@
 import asyncio
+import logging
 import time
 from collections import deque
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from homeassistant.util import dt as dt_util
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
+from .cleaners import (
+    CLEANERS,
+    DEFAULT_PROFILE,
+    CleanerContext,
+    fill_missing_soc,
+    frame_suspect_reason,
+)
 from .const import (
-    DOMAIN,
+    DATA_HOLD_SECONDS,
     DEFAULT_POLL_INTERVAL,
     FAILURE_TOLERANCE,
-    DATA_HOLD_SECONDS,
-    REG_EMS_ENABLE,
-    REG_CONTROL_TIME1,
-    REG_SCHEDULE_MODE,
     REG_AI_SMART_CHARGE,
     REG_AI_SMART_DISC,
+    REG_CONTROL_TIME1,
     REG_CUSTOM_MODE,
+    REG_EMS_ENABLE,
+    REG_MAX_SOC,
+    REG_MIN_SOC,
+    REG_SCHEDULE_MODE,
     REG_SLOTS,
     SLOT_CHARGE_SOC,
+    SLOT_DISABLED,
     SLOT_DISCHARGE_SOC,
     SLOT_SCENE_PEAKS,
     SLOT_SCENE_SMART,
     SLOT_SCENE_TROUGHS,
-    REG_MIN_SOC,
-    REG_MAX_SOC,
-    MODE_SELF_CONSUMPTION,
-    SLOT_DISABLED,
-)
-from .cleaners import (
-    CleanerContext,
-    DEFAULT_PROFILE,
-    CLEANERS,
-    fill_missing_soc,
-    frame_suspect_reason,
 )
 from .tcp_client import AECCDeviceClient
-import logging
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -88,7 +86,9 @@ def _enabled_slots(params: dict) -> list[tuple[str, list[str]]]:
 
 def _find_trough_slot(params: dict) -> tuple[str, list[str]] | None:
     """First enabled Troughs slot of the app schedule."""
-    return next((s for s in _enabled_slots(params) if s[1][5] == SLOT_SCENE_TROUGHS), None)
+    return next(
+        (s for s in _enabled_slots(params) if s[1][5] == SLOT_SCENE_TROUGHS), None
+    )
 
 
 def _find_day_slot(params: dict) -> tuple[str, list[str]] | None:
@@ -123,7 +123,9 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         self.last_failed_update: datetime | None = None
         self.last_failure_reason: str | None = None
         self._cleaner_state: dict = {}
-        self._first_poll_at: float | None = None  # monotonic; for the SOC warm-up window
+        self._first_poll_at: float | None = (
+            None  # monotonic; for the SOC warm-up window
+        )
         self._suspect_streak: int = 0
         self.suspect_frames_total: int = 0
         self.last_suspect_reason: str | None = None
@@ -238,7 +240,9 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
                 if result is None:
                     _LOGGER.debug(
                         "SOC cleaner rejected %s=%.1f for %s; holding last accepted=%.1f",
-                        field, raw_val, sn,
+                        field,
+                        raw_val,
+                        sn,
                         state.get("last_accepted_value", float("nan")),
                     )
                     # Nothing accepted yet (startup warm-up): publish unknown, not the 0.
@@ -280,12 +284,15 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
                     self._consecutive_failures = 0
                     _LOGGER.info(
                         "Holding last good data, suspect frame (%s) %d/%d",
-                        reason, self._suspect_streak, _SUSPECT_FRAME_TOLERANCE,
+                        reason,
+                        self._suspect_streak,
+                        _SUSPECT_FRAME_TOLERANCE,
                     )
                     return self._last_good_data
                 _LOGGER.warning(
                     "Accepting changed battery list after %d suspect polls: %s",
-                    self._suspect_streak, reason,
+                    self._suspect_streak,
+                    reason,
                 )
             self._suspect_streak = 0
 
@@ -338,7 +345,7 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
     ) -> list[dict[str, Any]] | None:
         """Re-read registers after a write and warn on mismatch."""
         try:
-            reg_addrs = [int(k) for k in expected.keys() if k != REG_CONTROL_TIME1]
+            reg_addrs = [int(k) for k in expected if k != REG_CONTROL_TIME1]
             if not reg_addrs:
                 return None
             resp = await self.client.get_control_parameters(reg_addrs)
@@ -352,22 +359,42 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
                 if reg == REG_CONTROL_TIME1:
                     _LOGGER.debug(
                         "Write verify %s: reg %s = %r (expected %r, log-only)",
-                        operation, reg,
+                        operation,
+                        reg,
                         params.get(reg) or params.get(int(reg)),
                         expected_val,
                     )
-                    results.append({"register": reg, "expected": expected_val,
-                                    "actual": params.get(reg), "match": None})
+                    results.append(
+                        {
+                            "register": reg,
+                            "expected": expected_val,
+                            "actual": params.get(reg),
+                            "match": None,
+                        }
+                    )
                     continue
                 actual = params.get(reg) or params.get(int(reg))
-                match = str(actual).strip() == str(expected_val).strip() if actual is not None else None
+                match = (
+                    str(actual).strip() == str(expected_val).strip()
+                    if actual is not None
+                    else None
+                )
                 if match is False:
                     _LOGGER.warning(
                         "Write verify mismatch for %s: reg %s expected %r, got %r",
-                        operation, reg, expected_val, actual,
+                        operation,
+                        reg,
+                        expected_val,
+                        actual,
                     )
-                results.append({"register": reg, "expected": expected_val,
-                                 "actual": actual, "match": match})
+                results.append(
+                    {
+                        "register": reg,
+                        "expected": expected_val,
+                        "actual": actual,
+                        "match": match,
+                    }
+                )
             return results
         except Exception as e:
             _LOGGER.debug("Write verify for %s failed: %s", operation, e)
@@ -391,7 +418,9 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         finally:
             self._pending_writes -= 1
 
-    async def _send_and_verify(self, entry: dict[str, Any], payload: dict[str, str], operation: str) -> bool:
+    async def _send_and_verify(
+        self, entry: dict[str, Any], payload: dict[str, str], operation: str
+    ) -> bool:
         resp = None
         for attempt in range(1, _WRITE_RETRY_ATTEMPTS + 2):
             entry["attempts"] = attempt
@@ -400,21 +429,36 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
                 break
             streak = self.client.tcp_manager.consecutive_failures
             if streak >= _WRITE_RETRY_OUTAGE_STREAK:
-                _LOGGER.debug("SET %s unconfirmed, device unreachable (streak %d); not retrying", operation, streak)
+                _LOGGER.debug(
+                    "SET %s unconfirmed, device unreachable (streak %d); not retrying",
+                    operation,
+                    streak,
+                )
                 break
-            _LOGGER.info("SET %s unconfirmed; re-sending (retry %d of %d)", operation, attempt, _WRITE_RETRY_ATTEMPTS)
+            _LOGGER.info(
+                "SET %s unconfirmed; re-sending (retry %d of %d)",
+                operation,
+                attempt,
+                _WRITE_RETRY_ATTEMPTS,
+            )
             await asyncio.sleep(_WRITE_RETRY_DELAY)
 
         entry["response_received"] = resp is not None
         if resp is None:
-            _LOGGER.warning("SET %s — no response from device after %d attempt(s)", operation, entry["attempts"])
+            _LOGGER.warning(
+                "SET %s — no response from device after %d attempt(s)",
+                operation,
+                entry["attempts"],
+            )
             return False
 
         _LOGGER.debug("SET %s response: %s", operation, resp)
 
         if self._pending_writes > 1:
             # The read-back would describe the queued write, not this one.
-            _LOGGER.debug("SET %s: newer write queued, skipping write-back verify", operation)
+            _LOGGER.debug(
+                "SET %s: newer write queued, skipping write-back verify", operation
+            )
             entry["verify_skipped"] = "superseded"
             return True
 
@@ -449,12 +493,21 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         has_storage = bool(self.data and self.data.get("Storage_list"))
         field7 = 5 if has_storage else 4
         reg_power = -power_w if direction == "Charge" else power_w
-        return f"1,00:00,23:59,{reg_power},0,6,{field7},0,0,{charge_soc},{discharge_soc}"
+        return (
+            f"1,00:00,23:59,{reg_power},0,6,{field7},0,0,{charge_soc},{discharge_soc}"
+        )
 
     def _active_slot_payload(self) -> dict[str, str]:
         """The slot to re-send with a limit write, only while Charge/Discharge runs."""
-        if self._commanded_direction in ("Charge", "Discharge") and self._active_power_w > 0:
-            return {REG_CONTROL_TIME1: self._slot_for(self._commanded_direction, self._active_power_w)}
+        if (
+            self._commanded_direction in ("Charge", "Discharge")
+            and self._active_power_w > 0
+        ):
+            return {
+                REG_CONTROL_TIME1: self._slot_for(
+                    self._commanded_direction, self._active_power_w
+                )
+            }
         return {}
 
     async def _set_soc_limit(self, register: str, value: int, name: str) -> bool:
@@ -484,10 +537,14 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
 
         _LOGGER.info(
             "SET battery_control direction=%s power=%dW -> 3003=%r",
-            direction, power_w, slot1,
+            direction,
+            power_w,
+            slot1,
         )
 
-        success = await self._logged_write(payload, f"battery_control({direction}, {power_w}W)")
+        success = await self._logged_write(
+            payload, f"battery_control({direction}, {power_w}W)"
+        )
         if success:
             self._commanded_direction = direction
             self._active_power_w = 0 if direction == "Idle" else power_w
@@ -510,16 +567,22 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         }
 
         for attempt in range(1, 4):
-            await self._logged_write(clear_payload, f"self_consumption(clear #{attempt})")
+            await self._logged_write(
+                clear_payload, f"self_consumption(clear #{attempt})"
+            )
             await asyncio.sleep(0.75)
-            ok = await self._logged_write(restore_payload, f"self_consumption(restore #{attempt})")
+            ok = await self._logged_write(
+                restore_payload, f"self_consumption(restore #{attempt})"
+            )
             if ok:
                 self._commanded_direction = "Idle"
                 self._active_power_w = 0
                 self.commanded_operating_mode = "Self-Gen/Zero Export"
                 return True
             if attempt < 3:
-                _LOGGER.warning("Self-consumption restore attempt %d failed; retrying", attempt)
+                _LOGGER.warning(
+                    "Self-consumption restore attempt %d failed; retrying", attempt
+                )
                 await asyncio.sleep(2)
 
         return False
@@ -529,7 +592,9 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         self.last_datalogger_restart_at = datetime.now(UTC)
         self.last_datalogger_restart_sent = sent
         if sent:
-            _LOGGER.warning("Datalogger restart sent; the device will be unreachable briefly while it reboots")
+            _LOGGER.warning(
+                "Datalogger restart sent; the device will be unreachable briefly while it reboots"
+            )
         else:
             _LOGGER.error("Datalogger restart could not be sent")
         return sent
@@ -558,7 +623,9 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         self.telemetry = await self.client.get_telemetry()
         self._last_telemetry_refresh = time.monotonic()
         if self.telemetry is None:
-            _LOGGER.debug("Modbus telemetry not answered by this device; no entities created")
+            _LOGGER.debug(
+                "Modbus telemetry not answered by this device; no entities created"
+            )
 
     async def _maybe_refresh_telemetry(self) -> None:
         if self.telemetry is None or self._last_telemetry_refresh is None:
@@ -577,9 +644,13 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         The slots are re-read first so app edits to times or power are kept.
         """
         resp = await self.client.get_control_parameters([int(r) for r in REG_SLOTS])
-        slot = find_slot((resp or {}).get("ControlInfo") or (resp or {}).get("GetParameters") or {})
+        slot = find_slot(
+            (resp or {}).get("ControlInfo") or (resp or {}).get("GetParameters") or {}
+        )
         if slot is None:
-            _LOGGER.warning("No matching slot in the app schedule; %s not changed", name)
+            _LOGGER.warning(
+                "No matching slot in the app schedule; %s not changed", name
+            )
             return False
         reg, fields = slot
         fields[field] = str(soc)
@@ -587,14 +658,18 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
 
     async def async_set_trough_charge_soc(self, soc: int) -> bool:
         """Change only the charge target of the app schedule's Troughs slot."""
-        success = await self._set_slot_soc(_find_trough_slot, SLOT_CHARGE_SOC, soc, "trough_charge_soc")
+        success = await self._set_slot_soc(
+            _find_trough_slot, SLOT_CHARGE_SOC, soc, "trough_charge_soc"
+        )
         if success:
             self.trough_charge_soc = soc
         return success
 
     async def async_set_day_reserve_soc(self, soc: int) -> bool:
         """Change only the discharge floor of the slot running up to the peak."""
-        success = await self._set_slot_soc(_find_day_slot, SLOT_DISCHARGE_SOC, soc, "day_reserve_soc")
+        success = await self._set_slot_soc(
+            _find_day_slot, SLOT_DISCHARGE_SOC, soc, "day_reserve_soc"
+        )
         if success:
             self.day_reserve_soc = soc
         return success
@@ -642,8 +717,16 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         trough = _find_trough_slot(params)
         if trough is not None:
             self.trough_charge_soc = int(trough[1][SLOT_CHARGE_SOC])
-            _LOGGER.info("Read app Troughs slot %s, charge target %d%%", trough[0], self.trough_charge_soc)
+            _LOGGER.info(
+                "Read app Troughs slot %s, charge target %d%%",
+                trough[0],
+                self.trough_charge_soc,
+            )
         day = _find_day_slot(params)
         if day is not None:
             self.day_reserve_soc = int(day[1][SLOT_DISCHARGE_SOC])
-            _LOGGER.info("Read app pre-peak slot %s, day reserve %d%%", day[0], self.day_reserve_soc)
+            _LOGGER.info(
+                "Read app pre-peak slot %s, day reserve %d%%",
+                day[0],
+                self.day_reserve_soc,
+            )

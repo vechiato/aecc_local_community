@@ -1,5 +1,9 @@
 """Fault binary sensor from the Modbus telemetry block."""
-from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
+
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -9,7 +13,9 @@ from .const import DOMAIN
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
     if coordinator.telemetry is not None:
-        async_add_entities([AECCFaultSensor(coordinator, config_entry.data["device_sn"])])
+        async_add_entities(
+            [AECCFaultSensor(coordinator, config_entry.data["device_sn"])]
+        )
 
 
 class AECCFaultSensor(CoordinatorEntity, BinarySensorEntity):
@@ -37,4 +43,8 @@ class AECCFaultSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self):
-        return {"identifiers": {(DOMAIN, self._device_sn)}, "name": self._device_sn, "manufacturer": "AECC"}
+        return {
+            "identifiers": {(DOMAIN, self._device_sn)},
+            "name": self._device_sn,
+            "manufacturer": "AECC",
+        }

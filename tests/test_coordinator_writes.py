@@ -1,4 +1,5 @@
 """Run: python3 tests/test_coordinator_writes.py (no Home Assistant needed; HA is stubbed)."""
+
 import asyncio
 import importlib
 import sys
@@ -6,8 +7,13 @@ import types
 from pathlib import Path
 
 # Minimal HA stubs, just enough to import the coordinator.
-for name in ("homeassistant", "homeassistant.util", "homeassistant.helpers",
-             "homeassistant.util.dt", "homeassistant.helpers.update_coordinator"):
+for name in (
+    "homeassistant",
+    "homeassistant.util",
+    "homeassistant.helpers",
+    "homeassistant.util.dt",
+    "homeassistant.helpers.update_coordinator",
+):
     sys.modules[name] = types.ModuleType(name)
 sys.modules["homeassistant.util"].dt = sys.modules["homeassistant.util.dt"]
 
@@ -17,9 +23,13 @@ class _Coordinator:
         self.data = None
 
 
-sys.modules["homeassistant.helpers.update_coordinator"].DataUpdateCoordinator = _Coordinator
+sys.modules[
+    "homeassistant.helpers.update_coordinator"
+].DataUpdateCoordinator = _Coordinator
 _pkg = types.ModuleType("aecc")
-_pkg.__path__ = [str(Path(__file__).parents[1] / "custom_components/aecc_local_community")]
+_pkg.__path__ = [
+    str(Path(__file__).parents[1] / "custom_components/aecc_local_community")
+]
 sys.modules["aecc"] = _pkg
 coordinator = importlib.import_module("aecc.coordinator")
 const = importlib.import_module("aecc.const")
@@ -67,7 +77,10 @@ async def test_limit_change_during_discharge_carries_new_floor():
     c = make()
     assert await c.async_set_battery_control("Discharge", 500)
     assert await c.async_set_min_soc(25)
-    assert c.client.writes[-1][const.REG_CONTROL_TIME1] == "1,00:00,23:59,500,0,6,4,0,0,98,25"
+    assert (
+        c.client.writes[-1][const.REG_CONTROL_TIME1]
+        == "1,00:00,23:59,500,0,6,4,0,0,98,25"
+    )
 
 
 async def test_no_slot_when_not_under_manual_control():
@@ -87,7 +100,10 @@ async def test_unconfirmed_write_is_resent():
     c = make(drop=1)
     assert await c.async_set_min_soc(20)
     assert len(c.client.writes) == 2
-    assert c.write_history[-1]["attempts"] == 2 and c.write_history[-1]["response_received"]
+    assert (
+        c.write_history[-1]["attempts"] == 2
+        and c.write_history[-1]["response_received"]
+    )
 
 
 async def test_gives_up_after_two_retries():
@@ -217,14 +233,18 @@ async def test_has_app_schedule_follows_schedule_slots():
     for reg in ("3004", "3005", "3006"):
         c.client.regs[reg] = "0,00:00,00:00,0,0,0,0,0,0,100,10"
     await c.async_read_initial_state()
-    assert not c.has_app_schedule  # only Smart slots left: manual control stays available
+    assert (
+        not c.has_app_schedule
+    )  # only Smart slots left: manual control stays available
 
 
 async def test_telemetry_refresh_keeps_last_values_on_failure():
     c = make()
     answers = [{"fault": 0}, None]
+
     async def get_telemetry():
         return answers.pop(0)
+
     c.client.get_telemetry = get_telemetry
     await c.async_probe_telemetry()
     assert c.telemetry == {"fault": 0}
@@ -232,8 +252,10 @@ async def test_telemetry_refresh_keeps_last_values_on_failure():
     await c._maybe_refresh_telemetry()
     assert c.telemetry == {"fault": 0} and not answers  # read failed, value kept
     c = make()
+
     async def none():
         return None
+
     c.client.get_telemetry = none
     await c.async_probe_telemetry()
     await c._maybe_refresh_telemetry()

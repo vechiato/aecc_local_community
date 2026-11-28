@@ -1,16 +1,17 @@
-from homeassistant import config_entries
-from homeassistant.config_entries import ConfigFlowResult
-from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-from typing import Any, Dict, Optional
 import logging
+from typing import Any
+
 import voluptuous as vol
+from homeassistant import config_entries
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+
 from .const import (
-    DOMAIN,
-    LOGGER_NAME,
     CONF_POLL_INTERVAL,
     DEFAULT_POLL_INTERVAL,
-    MIN_POLL_INTERVAL,
+    DOMAIN,
+    LOGGER_NAME,
     MAX_POLL_INTERVAL,
+    MIN_POLL_INTERVAL,
     get_device_type_name,
 )
 from .tcp_client import AECCDeviceClient
@@ -32,7 +33,9 @@ class AeccLocalPluginConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._default_name: str = ""
 
     @staticmethod
-    def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> "AeccLocalOptionsFlow":
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> "AeccLocalOptionsFlow":
         return AeccLocalOptionsFlow(config_entry)
 
     async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo):
@@ -43,10 +46,10 @@ class AeccLocalPluginConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._port = discovery_info.port
         properties = dict(discovery_info.properties)
 
-        self._device_sn = properties.get('s_sn', '')
-        self._device_ip = properties.get('s_ip', '')
-        self._device_type = int(properties.get('s_type', '0'))
-        self._device_port = properties.get('s_port', 0)
+        self._device_sn = properties.get("s_sn", "")
+        self._device_ip = properties.get("s_ip", "")
+        self._device_type = int(properties.get("s_type", "0"))
+        self._device_port = properties.get("s_port", 0)
 
         device_type_name = get_device_type_name(self._device_type)
         self._default_name = f"{device_type_name}--{self._device_sn}--{self._device_ip}"
@@ -54,18 +57,20 @@ class AeccLocalPluginConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         _LOGGER.info("discovery: %s", self._default_name)
         await self.async_set_unique_id(self._device_sn)
         # A device re-added in the vendor app can come back on a new IP; follow it.
-        self._abort_if_unique_id_configured(updates={
-            "host": self._host,
-            "device_ip": self._device_ip or self._host,
-            "device_port": self._device_port,
-        })
+        self._abort_if_unique_id_configured(
+            updates={
+                "host": self._host,
+                "device_ip": self._device_ip or self._host,
+                "device_port": self._device_port,
+            }
+        )
 
         self.context.update({"title_placeholders": {"name": self._default_name}})
         return await self.async_step_confirm_discovery()
 
     async def async_step_confirm_discovery(
         self,
-        user_input: Optional[Dict[str, Any]] = None,
+        user_input: dict[str, Any] | None = None,
     ):
         if user_input is not None:
             return self.async_create_entry(
@@ -88,17 +93,18 @@ class AeccLocalPluginConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 "ip": self._device_ip,
                 "type": self._device_type,
             },
-            data_schema=vol.Schema({
-                vol.Required("deviceName"): vol.All(str, vol.Length(min=1, max=64)),
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Required("deviceName"): vol.All(str, vol.Length(min=1, max=64)),
+                }
+            ),
             errors={},
         )
 
-
-    async def async_step_reconfigure(self, user_input: Optional[Dict[str, Any]] = None):
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None):
         """Point an existing entry at a new IP, keeping its entities and history."""
         entry = self._get_reconfigure_entry()
-        errors: Dict[str, str] = {}
+        errors: dict[str, str] = {}
         if user_input is not None:
             ip, port = user_input["device_ip"].strip(), user_input["device_port"]
             client = AECCDeviceClient(ip, port)
@@ -109,22 +115,35 @@ class AeccLocalPluginConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             units = (data or {}).get("Storage_list")
             if not data:
                 errors["base"] = "cannot_connect"
-            elif units and entry.data["device_sn"] not in {u.get("StorageSN") for u in units}:
+            elif units and entry.data["device_sn"] not in {
+                u.get("StorageSN") for u in units
+            }:
                 errors["base"] = "wrong_device"
             else:
                 return self.async_update_reload_and_abort(
-                    entry, data_updates={"host": ip, "device_ip": ip, "port": port, "device_port": port},
+                    entry,
+                    data_updates={
+                        "host": ip,
+                        "device_ip": ip,
+                        "port": port,
+                        "device_port": port,
+                    },
                 )
 
         return self.async_show_form(
             step_id="reconfigure",
             description_placeholders={"sn": entry.data["device_sn"]},
-            data_schema=vol.Schema({
-                vol.Required("device_ip", default=entry.data.get("device_ip", "")): str,
-                vol.Required("device_port", default=int(entry.data.get("device_port") or 8080)): vol.All(
-                    vol.Coerce(int), vol.Range(min=1, max=65535)
-                ),
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "device_ip", default=entry.data.get("device_ip", "")
+                    ): str,
+                    vol.Required(
+                        "device_port",
+                        default=int(entry.data.get("device_port") or 8080),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+                }
+            ),
             errors=errors,
         )
 
@@ -133,19 +152,24 @@ class AeccLocalOptionsFlow(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._entry = config_entry
 
-    async def async_step_init(self, user_input: Dict[str, Any] | None = None):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None):
         if user_input is not None:
-            return self.async_create_entry(title="", data={
-                CONF_POLL_INTERVAL: user_input[CONF_POLL_INTERVAL],
-            })
+            return self.async_create_entry(
+                title="",
+                data={
+                    CONF_POLL_INTERVAL: user_input[CONF_POLL_INTERVAL],
+                },
+            )
 
         current = self._entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema({
-                vol.Optional(CONF_POLL_INTERVAL, default=current): vol.All(
-                    vol.Coerce(int),
-                    vol.Range(min=MIN_POLL_INTERVAL, max=MAX_POLL_INTERVAL),
-                ),
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_POLL_INTERVAL, default=current): vol.All(
+                        vol.Coerce(int),
+                        vol.Range(min=MIN_POLL_INTERVAL, max=MAX_POLL_INTERVAL),
+                    ),
+                }
+            ),
         )
