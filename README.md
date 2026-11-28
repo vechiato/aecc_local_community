@@ -241,4 +241,4 @@ This makes it easy to diagnose silent register drops or mode changes not stickin
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Parts are ported from other MIT-licensed projects; their notices are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+MIT, see [LICENSE](LICENSE). Parts are ported from other MIT-licensed projects; their notices are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES). The reference document [docs/REGISTERS.md](docs/REGISTERS.md) is GPL-3.0, see [docs/LICENSE-GPL-3.0](docs/LICENSE-GPL-3.0).
