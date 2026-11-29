@@ -3,6 +3,7 @@
 import importlib
 import sys
 import types
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -30,6 +31,7 @@ sys.modules["homeassistant.helpers.update_coordinator"].CoordinatorEntity = type
 sys.modules["homeassistant.helpers.restore_state"].RestoreEntity = type(
     "RestoreEntity", (), {}
 )
+sys.modules["homeassistant.core"].callback = lambda f: f
 _pkg = types.ModuleType("aecc")
 _pkg.__path__ = [
     str(Path(__file__).parents[1] / "custom_components/aecc_local_community")
@@ -62,6 +64,30 @@ def test_battery_power_from_energy_balance():
     )
     assert sensor.battery_power_w({"TotalPVPower": 500}) is None
     assert sensor.battery_power_w(None) is None
+
+
+def test_energy_not_integrated_across_outage():
+    t0 = datetime(2026, 1, 1, tzinfo=UTC)
+    e = sensor.AECCEnergySensor.__new__(sensor.AECCEnergySensor)
+    e._data_type, e._api_path, e._sn = "SSumInfoList", "TotalPVPower", None
+    e._energy_kwh, e._last_update = 0.0, t0
+    e.async_write_ha_state = lambda: None
+    e.coordinator = types.SimpleNamespace(
+        data={"SSumInfoList": {"TotalPVPower": 2000}}, last_update_success=True
+    )
+
+    def poll(minutes, ok=True):
+        e.coordinator.last_update_success = ok
+        sensor.dt_util.utcnow = lambda: t0 + timedelta(minutes=minutes)
+        e._handle_coordinator_update()
+
+    poll(3)
+    assert round(e._energy_kwh, 3) == 0.1  # 2 kW for 3 min
+    poll(4, ok=False)  # device gone
+    poll(34)  # back after 30 min: re-baseline only
+    assert round(e._energy_kwh, 3) == 0.1
+    poll(37)
+    assert round(e._energy_kwh, 3) == 0.2
 
 
 if __name__ == "__main__":

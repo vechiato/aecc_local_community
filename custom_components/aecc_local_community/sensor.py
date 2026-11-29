@@ -451,6 +451,11 @@ class AECCEnergySensor(CoordinatorEntity, SensorEntity, RestoreEntity):
 
     @callback
     def _handle_coordinator_update(self):
+        if not self.coordinator.last_update_success:
+            # Don't integrate across an outage: the first good poll only re-baselines.
+            self._last_update = None
+            self.async_write_ha_state()
+            return
         now = dt_util.utcnow()
         power_w = self._get_power_w()
         if power_w is not None and self._last_update is not None:

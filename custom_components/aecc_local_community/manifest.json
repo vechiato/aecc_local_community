@@ -9,6 +9,6 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/vechiato/aecc_local_community/issues",
   "requirements": [],
-  "version": "1.8.2",
+  "version": "1.8.3",
   "zeroconf": ["_http._tcp.local."]
 }
