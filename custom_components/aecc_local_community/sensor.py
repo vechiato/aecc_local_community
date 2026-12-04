@@ -100,6 +100,24 @@ def battery_power_w(summary: dict | None) -> float | None:
     return round(pv - grid_output - backup, 1)
 
 
+def system_losses_w(summary: dict | None) -> float | None:
+    """Power the unit takes in that neither reaches the cells nor leaves a socket.
+
+    The energy balance minus the cells' own net charge: the inverter's idle draw
+    plus conversion losses. Accounts for Battery Power reading "charging" while
+    the SoC falls, e.g. ~40 W by day when solar only partly covers that draw.
+    """
+    balance = battery_power_w(summary)
+    if balance is None:
+        return None
+    try:
+        charge = float(summary.get("TotalChargePower") or 0)
+        discharge = float(summary.get("TotalBatteryOutputPower") or 0)
+    except (TypeError, ValueError):
+        return None
+    return round(balance - charge + discharge, 1)
+
+
 # Energy sensors auto-created for the HA Energy Dashboard.
 # Tuples: (key_suffix, data_type, api_path, label)
 # SSumInfoList entries produce system-total sensors (no SN prefix).
@@ -198,6 +216,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
 
     if battery_power_w(coordinator.data.get("SSumInfoList")) is not None:
         sensors.append(AECCBatteryPowerSensor(coordinator, device_sn))
+        sensors.append(AECCSystemLossesSensor(coordinator, device_sn))
 
     sensors.extend(
         _restore_missing_storage_sensors(hass, config_entry, coordinator, device_sn)
@@ -526,6 +545,21 @@ class AECCBatteryPowerSensor(CoordinatorEntity, SensorEntity):
             "name": self._device_sn,
             "manufacturer": "AECC",
         }
+
+
+class AECCSystemLossesSensor(AECCBatteryPowerSensor):
+    """The unit's idle draw plus conversion losses, from system_losses_w()."""
+
+    def __init__(self, coordinator, device_sn: str) -> None:
+        super().__init__(coordinator, device_sn)
+        self._attr_unique_id = f"aecc_{device_sn}_system_losses"
+        self._attr_name = "System Losses"
+
+    @property
+    def native_value(self):
+        return system_losses_w(
+            self.coordinator.data.get("SSumInfoList") if self.coordinator.data else None
+        )
 
 
 class AECCLastUpdateSensor(CoordinatorEntity, SensorEntity):
