@@ -44,6 +44,8 @@ The integration automatically creates energy sensors (kWh) when a device is adde
 
 Both battery counters follow **Battery Power** (signed, positive = charging), which is the energy balance: PV in minus what leaves the grid and backup sockets. That is measured on the house side, so inverter losses count where the house pays for them and the Energy Dashboard adds up with **Solar Energy** as solar. (Before 1.4.0 the counters used the device's cell-side figures, which missed those losses; existing counters continue from their current value.)
 
+Because it is measured on the house side, **Battery Power** also counts what the unit uses itself, so it can read "charging" while the SoC falls. A PS240 draws about 40 W while its inverter is awake ahead of the evening peak. On a winter day solar covers only part of that, so Battery Power shows the small solar input as charge while the cells slowly discharge. **System Losses** shows that part on its own: power going into the unit that neither reaches the cells nor leaves a socket, so its idle draw plus conversion losses. It is the energy balance minus the cells' net charge (`TotalChargePower` − `TotalBatteryOutputPower`). To track it per day, add an Integral helper on it (kWh) and a daily Utility Meter on that.
+
 **Per-device sensors** (one set per device, prefixed with the device serial number, e.g. `ABC123 Battery Charge Energy`):
 
 | Sensor | Measures |
