@@ -65,6 +65,23 @@ def test_battery_power_from_energy_balance():
     assert sensor.battery_power_w({"TotalPVPower": 500}) is None
     assert sensor.battery_power_w(None) is None
 
+    # Real readings from a PS240 (Dec 3): idle by day, grid charging, peak.
+    day = {
+        "TotalPVPower": 12.6,
+        "TotalGridOutputPower": 0,
+        "TotalBatteryOutputPower": 27.6,
+    }
+    assert sensor.system_losses_w(day) == 40.2
+    charging = {"TotalGridOutputPower": -1021.9, "TotalChargePower": 951.6}
+    assert sensor.system_losses_w(charging) == 70.3
+    peak = {
+        "TotalGridOutputPower": 412.4,
+        "TotalChargePower": 2.7,
+        "TotalBatteryOutputPower": 467.2,
+    }
+    assert sensor.system_losses_w(peak) == 52.1
+    assert sensor.system_losses_w({"TotalPVPower": 500}) is None
+
 
 def test_energy_not_integrated_across_outage():
     t0 = datetime(2026, 1, 1, tzinfo=UTC)
