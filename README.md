@@ -44,7 +44,9 @@ The integration automatically creates energy sensors (kWh) when a device is adde
 
 Both battery counters follow **Battery Power** (signed, positive = charging), which is the energy balance: PV in minus what leaves the grid and backup sockets. That is measured on the house side, so inverter losses count where the house pays for them and the Energy Dashboard adds up with **Solar Energy** as solar. (Before 1.4.0 the counters used the device's cell-side figures, which missed those losses; existing counters continue from their current value.)
 
-Because it is measured on the house side, **Battery Power** also counts what the unit uses itself, so it can read "charging" while the SoC falls. A PS240 draws about 40 W while its inverter is awake ahead of the evening peak. On a winter day solar covers only part of that, so Battery Power shows the small solar input as charge while the cells slowly discharge. **System Losses** shows that part on its own: power going into the unit that neither reaches the cells nor leaves a socket, so its idle draw plus conversion losses. It is the energy balance minus the cells' net charge (`TotalChargePower` − `TotalBatteryOutputPower`). To track it per day, add an Integral helper on it (kWh) and a daily Utility Meter on that.
+Because it is measured on the house side, **Battery Power** also counts what the unit uses itself, so it can read "charging" while the SoC falls. A PS240 draws about 40 W whenever its inverter is running without delivering power. On some days that starts with the morning solar and lasts until the evening peak, and a unit without panels stays asleep instead. On a winter day solar covers only part of that, so Battery Power shows the small solar input as charge while the cells slowly discharge. **System Losses** shows that part on its own: power going into the unit that neither reaches the cells nor leaves a socket, so its idle draw plus conversion losses. It is the energy balance minus the cells' net charge (`TotalChargePower` − `TotalBatteryOutputPower`). To track it per day, add an Integral helper on it (kWh) and a daily Utility Meter on that.
+
+Both sensors assume `TotalGridOutputPower` is the unit's own output, as on the PS240. Some other AECC-platform devices report the house's grid import there instead (a TSUN MAU5000 does), which makes both read too high. Compare them with the vendor app before relying on them.
 
 **Per-device sensors** (one set per device, prefixed with the device serial number, e.g. `ABC123 Battery Charge Energy`):
 
@@ -203,7 +205,7 @@ A failed read keeps the last values. Register map from [StekkerDeal/aecc-battery
 
 A **Restart Data Logger** button (under the device's configuration entities) reboots the device's Wi-Fi datalogger over the local connection. Use it when the device stops answering polls but is still on the network. Expect the device to be unreachable for a short while as the logger reboots; the integration reconnects on its own.
 
-> **Note:** this command was found on the AFERIY PS240 (from [odryl/Aferiy-PS240-Agile](https://github.com/odryl/Aferiy-PS240-Agile)) and hasn't been confirmed on every AECC device. If pressing it has no effect on yours, please [open an issue](https://github.com/vechiato/aecc_local_community/issues).
+> **Note:** this command was found on the AFERIY PS240 (from odryl's Aferiy-PS240-Agile repository, since removed) and hasn't been confirmed on every AECC device. If pressing it has no effect on yours, please [open an issue](https://github.com/vechiato/aecc_local_community/issues).
 
 ## HA diagnostics download
 
