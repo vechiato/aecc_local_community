@@ -29,4 +29,7 @@ jobs:
             echo "$tag is already released; nothing to do"
             exit 0
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes --latest
+          # HACS installs this zip (hacs.json zip_release), so the asset's
+          # download count is the install-and-update count.
+          (cd custom_components/aecc_local_community && zip -r -X "$GITHUB_WORKSPACE/aecc_local_community.zip" . -x '*__pycache__*')
+          gh release create "$tag" aecc_local_community.zip --target "$GITHUB_SHA" --title "$tag" --generate-notes --latest

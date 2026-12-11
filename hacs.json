@@ -1,4 +1,6 @@
 {
   "name": "AECC Local (Community)",
-  "render_readme": true
+  "render_readme": true,
+  "zip_release": true,
+  "filename": "aecc_local_community.zip"
 }
