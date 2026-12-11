@@ -8,6 +8,7 @@ licensed GPL-3.0 (full text in docs/LICENSE-GPL-3.0). Copied unmodified apart fr
 - Notes on 3021 and 3039 in "Not on Modbus", from StekkerDeal/aecc-battery-local
   issue #36 and StekkerDeal/aecc-battery-homey docs/protocol.md. Reported on
   other AECC-platform brands, not yet confirmed on an AFERIY PS240/PS420.
+- The PS240 reading of 3039 (0, no cap), read from a PS240 on 2026-12-11.
 
 These are the inverter's own Modbus register addresses (0xFExx, 0xAxxx),
 read over the RS485 link by that ESPHome component. This integration talks
@@ -300,4 +301,4 @@ give it a `datalogger:` block.
 | `3023` / `3024` | Min and max SOC, % |
 | `3026` / `3029` | Base discharge power and its enable; positive exports unconditionally |
 | `3030` | Custom mode; required before `0xFE16` is honoured |
-| `3039` | Max feed power, W — the third copy of the grid-tie cap. The firmware clamps the power written to `3003` to this value, an effective 800 W by default; raise it first for more |
+| `3039` | Max feed power, W — the third copy of the grid-tie cap. The firmware clamps the power written to `3003` to this value, an effective 800 W by default; raise it first for more. An AFERIY PS240 reads 0 here (no cap set): unknown registers read empty, and its app slots also hold 0 as their setpoint while delivering several hundred W |

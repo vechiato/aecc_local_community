@@ -20,7 +20,14 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import (
+    DOMAIN,
+    SLOT_CHARGE_SOC,
+    SLOT_DISCHARGE_SOC,
+    SLOT_SCENE_PEAKS,
+    SLOT_SCENE_SMART,
+    SLOT_SCENE_TROUGHS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -98,6 +105,63 @@ def battery_power_w(summary: dict | None) -> float | None:
     except (TypeError, ValueError):
         return None
     return round(pv - grid_output - backup, 1)
+
+
+_SCENE_NAMES = {
+    SLOT_SCENE_PEAKS: "Peaks",
+    SLOT_SCENE_TROUGHS: "Troughs",
+    SLOT_SCENE_SMART: "Smart Linkage",
+    "6": "Manual",  # the slot this integration writes for Charge/Discharge
+}
+
+
+def describe_schedule(slots: list[tuple[str, list[str]]], hhmm: str):
+    """(state, attributes) for the app schedule at local time hhmm ("HH:MM").
+
+    State names the slot running now, e.g. "Peaks 16:00-18:59 -> 60%": the
+    SoC it charges to (Troughs) or discharges down to (others). Times are
+    zero-padded, so string comparison orders them; end is inclusive.
+    """
+    rows = []
+    for reg, f in slots:
+        scene = _SCENE_NAMES.get(f[5], f"Scene {f[5]}")
+        try:
+            # ponytail: no power; app slots hold 0 in the setpoint field and
+            # where they keep their power is unconfirmed.
+            charge, discharge = int(f[SLOT_CHARGE_SOC]), int(f[SLOT_DISCHARGE_SOC])
+        except ValueError:
+            continue
+        rows.append(
+            {
+                "register": int(reg),
+                "scene": scene,
+                "start": f[1],
+                "end": f[2],
+                "charge_soc": charge,
+                "discharge_soc": discharge,
+            }
+        )
+    rows.sort(key=lambda r: r["start"])
+
+    def running(r):
+        if r["start"] <= r["end"]:
+            return r["start"] <= hhmm <= r["end"]
+        return hhmm >= r["start"] or hhmm <= r["end"]  # crosses midnight
+
+    active = next((r for r in rows if running(r)), None)
+    attrs = {"slots": rows}
+    if active is None:
+        return "No slot", attrs
+    target = (
+        active["charge_soc"]
+        if active["scene"] == "Troughs"
+        else active["discharge_soc"]
+    )
+    attrs.update(
+        active_charge_soc=active["charge_soc"],
+        active_discharge_soc=active["discharge_soc"],
+    )
+    return f"{active['scene']} {active['start']}-{active['end']} -> {target}%", attrs
 
 
 def system_losses_w(summary: dict | None) -> float | None:
@@ -226,6 +290,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     sensors.append(AECCFailureCountSensor(coordinator, device_sn))
     if coordinator.wifi_rssi is not None:
         sensors.append(AECCWifiSignalSensor(coordinator, device_sn))
+    if coordinator.slots is not None:
+        sensors.append(AECCScheduleSensor(coordinator, device_sn))
     if coordinator.telemetry is not None:
         sensors.extend(
             AECCTelemetrySensor(coordinator, device_sn, *d)
@@ -649,6 +715,32 @@ class AECCWifiSignalSensor(CoordinatorEntity, SensorEntity):
             "name": self._device_sn,
             "manufacturer": "AECC",
         }
+
+
+class AECCScheduleSensor(AECCWifiSignalSensor):
+    """The app's charge/discharge schedule, read-only; see describe_schedule()."""
+
+    _attr_device_class = None
+    _attr_native_unit_of_measurement = None
+    _attr_state_class = None
+
+    def __init__(self, coordinator, device_sn: str) -> None:
+        super().__init__(coordinator, device_sn)
+        self._attr_unique_id = f"aecc_{device_sn}_schedule"
+        self._attr_name = "Schedule"
+
+    def _describe(self):
+        return describe_schedule(
+            self.coordinator.slots or [], dt_util.now().strftime("%H:%M")
+        )
+
+    @property
+    def native_value(self):
+        return self._describe()[0]
+
+    @property
+    def extra_state_attributes(self):
+        return self._describe()[1]
 
 
 # (key, name, unit, enabled by default). The raw registers are unnamed in every

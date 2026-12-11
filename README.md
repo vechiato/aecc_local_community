@@ -129,6 +129,14 @@ Each slider changes only that one value on the device; slot times, power and eve
 
 Use them together from an automation: on a sunny day the panels refill the battery before the peak, so it needs less charge overnight and less held back during the day. Lowering only the charge target below the day reserve leaves the battery unable to cover the morning.
 
+A read-only **Schedule** sensor (under the device's diagnostic entities) shows the app schedule. Its state is the slot running now, e.g. `Peaks 16:00-19:00 -> 10%`: the SoC that slot charges to (Troughs) or discharges down to (the others). The `slots` attribute lists every enabled slot with its times, scene and both SoCs, so templates can read values such as the peak's discharge floor:
+
+```jinja
+{{ state_attr('sensor.<device>_schedule', 'slots') | selectattr('scene', 'eq', 'Peaks') | map(attribute='discharge_soc') | first }}
+```
+
+The schedule is re-read every 5 minutes, so edits in the app show within that time. The sensor is created when the schedule could be read at startup.
+
 Example at 01:30 from a Solcast forecast. `2` is the solar the house uses directly during the day (kWh), `3.9` the total battery capacity (kWh), `1.5` the solar surplus that refills enough for the peak:
 
 ```yaml
