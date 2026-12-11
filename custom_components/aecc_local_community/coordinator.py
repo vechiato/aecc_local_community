@@ -61,6 +61,7 @@ _WRITE_RETRY_OUTAGE_STREAK = 3
 # below the poll rate.
 _WIFI_RSSI_REFRESH_SECONDS = 60
 _TELEMETRY_REFRESH_SECONDS = 30
+_SLOTS_REFRESH_SECONDS = 300  # app edits show within 5 min
 
 # Hold a partial Storage_list frame this many polls before accepting it as a
 # real change (unit removed/replaced).
@@ -158,6 +159,9 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         # Modbus telemetry; None unless the setup probe answered.
         self.telemetry: dict[str, int] | None = None
         self._last_telemetry_refresh: float | None = None
+        # Enabled app-schedule slots as (register, fields); None until read.
+        self.slots: list[tuple[str, list[str]]] | None = None
+        self._last_slots_refresh: float | None = None
         # None unless the vendor-app schedule has a Troughs slot.
         self.trough_charge_soc: int | None = None
         # None unless the schedule has a Smart Linkage slot running up to a Peaks slot.
@@ -304,6 +308,7 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
             self.last_failure_reason = None
             await self._maybe_refresh_wifi_rssi()
             await self._maybe_refresh_telemetry()
+            await self._maybe_refresh_slots()
             return data
 
         self._consecutive_failures += 1
@@ -637,6 +642,19 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
         if telemetry is not None:  # a failed read keeps the last values
             self.telemetry = telemetry
 
+    async def _maybe_refresh_slots(self) -> None:
+        # Devices whose startup read had no slots never pay for the command.
+        if self.slots is None or self._last_slots_refresh is None:
+            return
+        now = time.monotonic()
+        if now - self._last_slots_refresh < _SLOTS_REFRESH_SECONDS:
+            return
+        self._last_slots_refresh = now
+        resp = await self.client.get_control_parameters([int(r) for r in REG_SLOTS])
+        params = (resp or {}).get("ControlInfo") or (resp or {}).get("GetParameters")
+        if isinstance(params, dict) and params:  # a failed read keeps the last
+            self.slots = _enabled_slots(params)
+
     async def _set_slot_soc(self, find_slot, field: int, soc: int, name: str) -> bool:
         """Change one SoC field of one app-schedule slot.
 
@@ -712,6 +730,10 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
             self.initial_max_soc = max_soc
             self._commanded_max_soc = max_soc
             _LOGGER.info("Read initial max SOC: %d%%", max_soc)
+
+        if any(params.get(r) or params.get(int(r)) for r in REG_SLOTS):
+            self.slots = _enabled_slots(params)
+            self._last_slots_refresh = time.monotonic()
 
         trough = _find_trough_slot(params)
         if trough is not None:

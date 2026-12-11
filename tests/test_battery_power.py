@@ -107,6 +107,28 @@ def test_energy_not_integrated_across_outage():
     assert round(e._energy_kwh, 3) == 0.2
 
 
+def test_describe_schedule():
+    # A PS240 day plan: charge overnight, hold a reserve, discharge at the peak.
+    raw = {
+        "3005": "1,16:00,18:59,0,0,0,5,0,0,100,60",
+        "3003": "1,01:30,04:59,-2500,0,1,5,0,0,97,10",
+        "3004": "1,05:01,15:59,0,0,3,5,0,0,100,90",
+        "3006": "1,22:00,00:59,0,0,7,5,0,0,100,10",  # crosses midnight
+    }
+    slots = [(reg, fields.split(",")) for reg, fields in raw.items()]
+    state, attrs = sensor.describe_schedule(slots, "17:30")
+    assert state == "Peaks 16:00-18:59 -> 60%"
+    assert attrs["active_discharge_soc"] == 60
+    assert [r["start"] for r in attrs["slots"]] == ["01:30", "05:01", "16:00", "22:00"]
+    assert attrs["slots"][0]["charge_soc"] == 97
+    assert sensor.describe_schedule(slots, "02:00")[0] == "Troughs 01:30-04:59 -> 97%"
+    assert sensor.describe_schedule(slots, "15:59")[0].startswith("Smart Linkage")
+    assert sensor.describe_schedule(slots, "00:30")[0] == "Scene 7 22:00-00:59 -> 10%"
+    state, attrs = sensor.describe_schedule(slots, "05:00")
+    assert state == "No slot" and "active_discharge_soc" not in attrs
+    assert sensor.describe_schedule([], "12:00") == ("No slot", {"slots": []})
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
