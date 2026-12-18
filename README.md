@@ -27,9 +27,9 @@ Monitor and control your AECC-based home battery from Home Assistant over your l
 
 The untested rows come from the upstream code and haven't been confirmed on a real device. If you have one, please [open an issue](https://github.com/vechiato/aecc_local_community/issues) with what works.
 
-## Installation via HACS
+## Installation via the Marketplace or HACS
 
-1. In HACS, go to **Integrations → ⋮ → Custom repositories**
+1. Open **Marketplace** in the sidebar (**HACS** on older Home Assistant versions), then **⋮ → Custom repositories**
 2. Add `https://github.com/vechiato/aecc_local_community` with category **Integration**
 3. Install **AECC Local (Community)**
 4. Restart Home Assistant
