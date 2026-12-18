@@ -6,7 +6,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL, DOMAIN
+from .const import CONF_POLL_INTERVAL, CONF_READ_MODBUS, DEFAULT_POLL_INTERVAL, DOMAIN
 from .coordinator import AECCDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,7 +34,8 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     # Read min/max SOC from device so sliders reflect actual state
     await coordinator.async_read_initial_state()
     await coordinator.async_probe_wifi_rssi()
-    await coordinator.async_probe_telemetry()
+    if config_entry.options.get(CONF_READ_MODBUS, True):
+        await coordinator.async_probe_telemetry()
 
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][config_entry.entry_id] = {
@@ -43,9 +44,6 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     }
 
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
-    config_entry.async_on_unload(
-        config_entry.add_update_listener(async_update_listener)
-    )
 
     return True
 
@@ -59,7 +57,3 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok
-
-
-async def async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)

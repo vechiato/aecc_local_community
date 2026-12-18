@@ -5,6 +5,8 @@ CONF_POLL_INTERVAL = "poll_interval"
 DEFAULT_POLL_INTERVAL = 10  # seconds
 MIN_POLL_INTERVAL = 5
 MAX_POLL_INTERVAL = 60
+# Some firmware drops a running charge/discharge on any Modbus read (StekkerDeal #44)
+CONF_READ_MODBUS = "read_modbus"
 
 # How many consecutive poll failures before marking coordinator data unavailable
 FAILURE_TOLERANCE = 5

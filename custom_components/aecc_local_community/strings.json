@@ -41,10 +41,12 @@
       "init": {
         "title": "AECC Device Options",
         "data": {
-          "poll_interval": "Poll interval (seconds)"
+          "poll_interval": "Poll interval (seconds)",
+          "read_modbus": "Read Modbus telemetry"
         },
         "data_description": {
-          "poll_interval": "How often to fetch data from the device. Range: 5–60 seconds."
+          "poll_interval": "How often to fetch data from the device. Range: 5–60 seconds.",
+          "read_modbus": "Adds the Modbus sensors (read every 30 s). Turn off if the battery stops a charge or discharge started from its app while Home Assistant is connected: some firmware cancels a running command on any Modbus read."
         }
       }
     }

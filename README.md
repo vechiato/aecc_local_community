@@ -2,19 +2,30 @@
 
 <img src="custom_components/aecc_local_community/brand/icon.png" alt="AECC Local" width="96">
 
-Community Home Assistant integration for AECC energy management devices (inverters, batteries, EV chargers, smart plugs, hot water controllers).
+Monitor and control your AECC-based home battery from Home Assistant over your local network, without the vendor cloud. Tested on the AFERIY PS240. Other batteries built on the same AECC platform (ALLPOWERS, TSUN, Voltdeer, Sunpura) use the same local protocol and often work, but they haven't been tested.
 
-Discovers devices via mDNS/Zeroconf and communicates over a persistent local TCP connection — no cloud required.
+- Live battery, solar, grid and house power, plus battery charge level
+- Charge, discharge, hold or return to self-consumption from automations, and set SoC limits
+- See the schedule you set in the vendor app
+- Finds the battery on your network automatically
+
+## Using it alongside the vendor app
+
+- **Monitoring sends no commands.** Reading sensors and the schedule leaves the app schedule in charge.
+- **Operating Mode takes over.** Selecting a mode replaces the app schedule's first slot. To keep scheduling in the app, use **Trough Charge Target** and **Day Reserve** instead (see [Battery control](#battery-control)).
+- **Some firmware cancels app commands on Modbus reads.** If your battery stops a charge or discharge started from its app while Home Assistant is connected, turn off **Read Modbus telemetry** in the [options](#configuration-options).
 
 ## Supported devices
 
 | Device | Sensors | Control |
 |--------|---------|---------|
-| Inverter / Storage (e.g. AFERIY PS420) | Battery SoC, discharge power, total PV power, AC input power | Operating mode, SOC limits, charge/discharge power, app-schedule trough charge target and day reserve |
+| Inverter / Storage (e.g. AFERIY PS240) | Battery SoC, discharge power, total PV power, AC input power | Operating mode, SOC limits, charge/discharge power, app-schedule trough charge target and day reserve |
 | System summary | Total PV, battery, grid, backup, and load power | — |
-| Smart Plug | Active power | On/Off |
-| EV Charger | Connector status and power | On/Off |
-| Hot Water Controller | Power, max power, temperature | On/Off |
+| Smart Plug (untested) | Active power | On/Off |
+| EV Charger (untested) | Connector status and power | On/Off |
+| Hot Water Controller (untested) | Power, max power, temperature | On/Off |
+
+The untested rows come from the upstream code and haven't been confirmed on a real device. If you have one, please [open an issue](https://github.com/vechiato/aecc_local_community/issues) with what works.
 
 ## Installation via HACS
 
@@ -178,6 +189,7 @@ After adding a device, open **Settings → Devices & Services → AECC Local (Co
 | Option | Default | Range | Description |
 |--------|---------|-------|-------------|
 | Poll interval | 10 s | 5–60 s | How often the integration fetches data from the device |
+| Read Modbus telemetry | On | On / Off | Adds the Modbus entities below. Turn it off if your battery stops a charge or discharge started from its app while Home Assistant is connected |
 
 Changes take effect immediately (the integration reloads automatically).
 
@@ -199,7 +211,7 @@ These sensors are hidden by default — enable them under the device's entity li
 
 ### Fault and Modbus telemetry
 
-Some devices also answer read-only Modbus TCP requests on port 8080. The integration tries this once at setup. If the device answers, it adds these entities, refreshed every 30 seconds:
+Some devices also answer read-only Modbus TCP requests on port 8080. The integration tries this once at setup. If the device answers, it adds these entities, refreshed every 30 seconds. On some firmware (reported on TSUN batteries), any Modbus read cancels a charge or discharge that is running; turn off **Read Modbus telemetry** in the options to stop these reads:
 
 | Entity | Description |
 |--------|-------------|
@@ -232,6 +244,9 @@ This makes it easy to diagnose silent register drops or mode changes not stickin
 
 ## Reliability
 
+<details>
+<summary>How the integration handles dropouts, bad readings and write failures</summary>
+
 - **Failure tolerance**: the integration holds the last known values for up to 5 consecutive poll failures (or 120 seconds) before marking entities unavailable. Transient network dropouts no longer cause flapping.
 - **Offline at startup**: if the device doesn't answer when Home Assistant starts (for example after a power cut, when Home Assistant boots before the battery), setup is retried automatically until it does, with no reload needed.
 - **SOC cleaning**: battery state-of-charge readings are validated against observable physics. Readings of 0% during active charge or discharge cycles, and impossible rate-of-change jumps, are rejected and replaced with the last accepted value.
@@ -245,10 +260,11 @@ This makes it easy to diagnose silent register drops or mode changes not stickin
 - **Connection resilience**: after a TCP error the integration waits before reconnecting, starting at 2 seconds and doubling up to 60 seconds during a sustained outage, then back to 2 seconds once the device answers. The old socket is always closed before a new one opens, since some firmware only serves one client at a time. After 3 requests in a row get no reply, the socket is assumed dead and replaced.
 - **One request at a time**: polls and control writes share one socket and take turns, so they can't read each other's replies. Each reply is matched to its request by serial number, and a late reply to an earlier request is discarded instead of being taken as the answer to the next one.
 
+</details>
+
 ## Notes
 
 - Requires the device to be on the same local network
-- TCP connection is persistent and shared across all entities for the same device
 - [docs/REGISTERS.md](docs/REGISTERS.md) is a reference copy of the inverter register map from [makstech/esphome-aecc](https://github.com/makstech/esphome-aecc) (GPL-3.0). Its addresses are the inverter's own Modbus registers, not the datalogger registers this integration uses
 
 ## License
