@@ -7,6 +7,7 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import (
     CONF_POLL_INTERVAL,
+    CONF_READ_MODBUS,
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
     LOGGER_NAME,
@@ -202,7 +203,7 @@ class AeccLocalPluginConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
 
-class AeccLocalOptionsFlow(config_entries.OptionsFlow):
+class AeccLocalOptionsFlow(config_entries.OptionsFlowWithReload):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._entry = config_entry
 
@@ -212,6 +213,7 @@ class AeccLocalOptionsFlow(config_entries.OptionsFlow):
                 title="",
                 data={
                     CONF_POLL_INTERVAL: user_input[CONF_POLL_INTERVAL],
+                    CONF_READ_MODBUS: user_input[CONF_READ_MODBUS],
                 },
             )
 
@@ -224,6 +226,10 @@ class AeccLocalOptionsFlow(config_entries.OptionsFlow):
                         vol.Coerce(int),
                         vol.Range(min=MIN_POLL_INTERVAL, max=MAX_POLL_INTERVAL),
                     ),
+                    vol.Optional(
+                        CONF_READ_MODBUS,
+                        default=self._entry.options.get(CONF_READ_MODBUS, True),
+                    ): bool,
                 }
             ),
         )
