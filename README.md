@@ -2,7 +2,7 @@
 
 <img src="custom_components/aecc_local_community/brand/icon.png" alt="AECC Local" width="96">
 
-Monitor and control your AECC-based home battery from Home Assistant over your local network, without the vendor cloud. Tested on the AFERIY PS240. Other batteries built on the same AECC platform (ALLPOWERS, TSUN, Voltdeer, Sunpura) use the same local protocol and often work, but they haven't been tested.
+Monitor and control your AECC-based home battery from Home Assistant over your local network, without the vendor cloud. Tested on the AFERIY PS240, and confirmed by a user on the ALLPOWERS BS2500 Pro (with **Read Modbus telemetry** off). Other batteries built on the same AECC platform (TSUN, Voltdeer, Sunpura) use the same local protocol and often work, but they haven't been tested.
 
 - Live battery, solar, grid and house power, plus battery charge level
 - Charge, discharge, hold or return to self-consumption from automations, and set SoC limits
