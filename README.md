@@ -211,7 +211,7 @@ These sensors are hidden by default — enable them under the device's entity li
 
 ### Fault and Modbus telemetry
 
-Some devices also answer read-only Modbus TCP requests on port 8080. The integration tries this once at setup. If the device answers, it adds these entities, refreshed every 30 seconds. On some firmware (reported on TSUN batteries), any Modbus read cancels a charge or discharge that is running; turn off **Read Modbus telemetry** in the options to stop these reads:
+Some devices also answer read-only Modbus TCP requests on port 8080. The integration tries this once at setup. If the device answers, it adds these entities, refreshed every 30 seconds. On some firmware (reported on TSUN batteries and the ALLPOWERS BS2500 Pro), any Modbus read cancels a charge or discharge that is running; turn off **Read Modbus telemetry** in the options to stop these reads:
 
 | Entity | Description |
 |--------|-------------|
