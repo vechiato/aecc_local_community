@@ -173,10 +173,17 @@ def test_backup_load_passed_through_from_grid():
     assert sensor.battery_power_w(summary) == 26
     assert sensor.system_losses_w(summary) == 29  # its usual idle draw
 
-    # Same load fed by the battery (constructed): it stays in the balance.
-    outage = {**summary, "TotalGridOutputPower": 0, "TotalBatteryOutputPower": 1050}
-    assert sensor.battery_power_w(outage) == -1006
-    assert sensor.system_losses_w(outage) == 44
+    # Same pair and load at peak time, both units discharging: the meter stayed
+    # at 0 and the cells rose by the load, so it stays in the balance.
+    peak = {
+        "TotalPVPower": 0,
+        "TotalGridOutputPower": 510,
+        "TotalBackUpPower": 1110,
+        "TotalBatteryOutputPower": 1794,
+        "TotalChargePower": 0,
+    }
+    assert sensor.battery_power_w(peak) == -1620
+    assert sensor.system_losses_w(peak) == 174
 
 
 def test_missing_summary_is_unavailable():
