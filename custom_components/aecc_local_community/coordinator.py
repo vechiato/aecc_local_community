@@ -14,6 +14,7 @@ from .cleaners import (
     CleanerContext,
     fill_missing_soc,
     frame_suspect_reason,
+    normalize_backup_power,
 )
 from .const import (
     DATA_HOLD_SECONDS,
@@ -300,6 +301,7 @@ class AECCDataUpdateCoordinator(DataUpdateCoordinator):
                 )
             self._suspect_streak = 0
 
+            normalize_backup_power(data)
             fill_missing_soc(data, self._last_good_data)
             data = self._apply_soc_cleaners(data)
             self._consecutive_failures = 0

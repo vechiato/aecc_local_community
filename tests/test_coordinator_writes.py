@@ -295,6 +295,28 @@ async def test_unreachable_device_raises_update_failed():
         pass
 
 
+async def test_backup_power_scaled_once_per_poll():
+    c = make()
+    frames = [
+        {
+            "SSumInfoList": {"TotalBackUpPower": 183.2},
+            "Storage_list": [{"StorageSN": "A", "OffGridLoadPower": 1832}],
+        },
+        {"SSumInfoList": {"TotalBackUpPower": 0}, "Storage_list": []},  # held
+        None,  # failed poll, and its retry: held
+        None,
+    ]
+
+    async def fetch():
+        return frames.pop(0)
+
+    c.client.fetch_data = fetch
+    for _ in range(3):
+        data = await c._async_update_data()
+        assert data["SSumInfoList"]["TotalBackUpPower"] == 1832
+    assert not frames
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

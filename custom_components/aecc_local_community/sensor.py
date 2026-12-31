@@ -86,6 +86,26 @@ SENSOR_MAP = {
     },
 }
 
+# Raw value -> displayed unit, where it isn't 1. AECC's LAN interface doc:
+# https://doc.ai-ec.cloud:8443/doc/appEMS-en?language=en
+# OffGridLoadPower and Pv1-4Power are plain watts, unlike their neighbours.
+# TotalBackUpPower is already in watts here, see cleaners.normalize_backup_power().
+_SCALE = {
+    "PvChargingPower": 0.1,
+    "AcChargingPower": 0.1,
+    "BatteryDischargingPower": 0.1,
+    "AcInActivePower": 0.1,
+    "BatteryChargingPower": 0.1,
+    "PlugActvePower": 0.1,
+    "HotTEMP": 0.1,
+    "HotTEMPMAX": 0.1,
+}
+
+
+def scaled(path: str, value) -> float:
+    """A raw API value in the unit its sensor shows (W, °C or %)."""
+    return round(float(value) * _SCALE.get(path, 1), 3)
+
 
 def battery_power_w(summary: dict | None) -> float | None:
     """Signed system battery power, positive = charging: PV in minus what leaves both sockets.
@@ -95,6 +115,10 @@ def battery_power_w(summary: dict | None) -> float | None:
     socket is the second way out. Not TotalChargePower/TotalBatteryOutputPower:
     those are cell side, so they miss inverter losses the house pays for.
     Ported from StekkerDeal/aecc-battery-local v1.8.0.
+
+    A PS240 passes the grid straight through to the backup socket without
+    counting it in TotalGridOutputPower (a JET does count it). More leaving than
+    PV and the cells supply means that is happening, so the backup load is left out.
     """
     try:
         grid_output = float(summary["TotalGridOutputPower"])
@@ -105,7 +129,18 @@ def battery_power_w(summary: dict | None) -> float | None:
         backup = float(summary.get("TotalBackUpPower") or 0)
     except (TypeError, ValueError):
         return None
-    return round(pv - grid_output - backup, 1)
+    balance = pv - grid_output - backup
+    try:
+        cells = float(summary["TotalChargePower"]) - float(
+            summary["TotalBatteryOutputPower"]
+        )
+    except (KeyError, TypeError, ValueError):
+        return round(balance, 1)
+    # ponytail: all or nothing; one unit passing through while another feeds its
+    # own backup socket from the battery needs a per-unit balance.
+    if backup > 0 and balance < cells:
+        balance += backup
+    return round(balance, 1)
 
 
 _SCENE_NAMES = {
@@ -411,15 +446,9 @@ class AECCSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def available(self):
-        # A unit missing from a list shows unavailable rather than 0.
-        raw = (
-            self.coordinator.data.get(self._data_type)
-            if self.coordinator.data
-            else None
-        )
-        if isinstance(raw, list) and not self._get_current_item():
-            return False
-        return super().available
+        # A unit missing from a list, or a summary the device left out (it does
+        # when DataUnavailable is true), shows unavailable rather than 0.
+        return bool(self._get_current_item()) and super().available
 
     @property
     def native_value(self):
@@ -429,16 +458,10 @@ class AECCSensor(CoordinatorEntity, SensorEntity):
             # SOC withheld by the cleaner (startup warm-up) shows unknown, not 0%.
             return None if self._unit == PERCENTAGE else 0.0
         try:
-            result = float(value)
+            return scaled(self._path, value)
         except (ValueError, TypeError):
             _LOGGER.debug(f"Exception value: {value} is not a float, returning 0.0")
             return 0.0
-
-        if self._data_type == "Storage_list" and self._unit == UnitOfPower.WATT:
-            return result / 10
-        if self._data_type == "HotInfoList" and self._path in ["HotTEMP", "HotTEMPMAX"]:
-            return result / 10
-        return result
 
     @property
     def device_class(self):
@@ -531,10 +554,7 @@ class AECCEnergySensor(CoordinatorEntity, SensorEntity, RestoreEntity):
         value = item.get(self._api_path)
         if value is None:
             return None
-        power = float(value)
-        if self._data_type == "Storage_list":
-            power /= 10
-        return power
+        return scaled(self._api_path, value)
 
     @callback
     def _handle_coordinator_update(self):

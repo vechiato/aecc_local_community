@@ -88,6 +88,8 @@ Several fields in the device API are not reliably populated and always report 0 
 
 As a result of the `BatteryChargingPower` issue, the per-device `<SN> Battery Charge Energy` sensor will always stay at 0 kWh. Use the system-total **Battery Charge Energy** sensor (driven by Battery Power) for accurate energy tracking.
 
+While the grid is up and its battery is idle, a PS240 (seen on firmware 1.4.9.8.601) feeds its backup socket straight from the grid and does not report that power as grid input or output. **Backup Power** and **Off Grid Load Power** still show the load, but **Battery Power** and the battery energy counters leave it out, because it never came from the battery. While the battery is discharging it feeds the socket itself, and the load is counted.
+
 If you are running a different firmware version and some of these fields work correctly, please [open an issue](https://github.com/vechiato/aecc_local_community/issues).
 
 ## Battery control

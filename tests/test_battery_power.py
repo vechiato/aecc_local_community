@@ -38,6 +38,7 @@ _pkg.__path__ = [
 ]
 sys.modules["aecc"] = _pkg
 sensor = importlib.import_module("aecc.sensor")
+cleaners = importlib.import_module("aecc.cleaners")
 
 
 def test_battery_power_from_energy_balance():
@@ -81,6 +82,118 @@ def test_battery_power_from_energy_balance():
     }
     assert sensor.system_losses_w(peak) == 52.1
     assert sensor.system_losses_w({"TotalPVPower": 500}) is None
+
+
+def _shown(data, data_type, path, unit="W"):
+    raw = data.get(data_type) or {}
+    s = sensor.AECCSensor.__new__(sensor.AECCSensor)
+    s.coordinator = types.SimpleNamespace(data=data)
+    s._item = raw[0] if isinstance(raw, list) else raw
+    s._data_type, s._path, s._unit = data_type, path, unit
+    return s
+
+
+def test_power_scaling():
+    # Real captures from the StekkerDeal/aecc-battery-homey fixtures (MIT).
+    # JET GreenARK Pro: an 1832 W heater on the backup socket, fed by the grid.
+    jet = {
+        "Storage_list": [
+            {
+                "StorageSN": "A",
+                "AcChargingPower": 90,
+                "AcInActivePower": -18410,
+                "OffGridLoadPower": 1832,
+            }
+        ],
+        "SSumInfoList": {
+            "TotalPVPower": 0,
+            "TotalGridOutputPower": -1841,
+            "TotalBackUpPower": 183.2,
+            "TotalBatteryOutputPower": 0,
+            "TotalChargePower": 0,
+        },
+    }
+    cleaners.normalize_backup_power(jet)
+    assert _shown(jet, "SSumInfoList", "TotalBackUpPower").native_value == 1832
+    assert _shown(jet, "Storage_list", "OffGridLoadPower").native_value == 1832
+    assert _shown(jet, "Storage_list", "AcInActivePower").native_value == -1841
+    assert _shown(jet, "Storage_list", "AcChargingPower").native_value == 9
+    assert sensor.battery_power_w(jet["SSumInfoList"]) == 9
+    assert sensor.system_losses_w(jet["SSumInfoList"]) == 9
+
+    # Sunpura S2400: two strings adding up to TotalPVPower 190.
+    pv = {"Storage_list": [{"StorageSN": "A", "Pv1Power": 88, "Pv2Power": 102}]}
+    assert _shown(pv, "Storage_list", "Pv1Power").native_value == 88
+    assert _shown(pv, "Storage_list", "Pv2Power").native_value == 102
+
+    # Vendor doc only, no capture: 0.1 W.
+    plug = {"PlugInfoList": [{"PlugSN": "P", "PlugActvePower": 2000}]}
+    assert _shown(plug, "PlugInfoList", "PlugActvePower").native_value == 200
+
+
+def test_backup_power_unit_follows_firmware():
+    def watts(total, *offgrid):
+        data = {
+            "SSumInfoList": {"TotalBackUpPower": total},
+            "Storage_list": [
+                {"StorageSN": str(i), "OffGridLoadPower": w}
+                for i, w in enumerate(offgrid)
+            ],
+        }
+        cleaners.normalize_backup_power(data)
+        return data["SSumInfoList"]["TotalBackUpPower"]
+
+    assert watts(35.4, 354) == 354  # TSUN MAU5000, firmware 1.4.9.9.9.4.3
+    assert watts(1388, 1388) == 1388  # firmware reporting plain watts
+    assert watts(100, 600, 400) == 1000  # two units
+    assert watts(183.2, 0) == 1832  # no per-unit figure: documented 10 W
+    assert watts(0, 0) == 0
+    cleaners.normalize_backup_power({"DataUnavailable": True})  # no summary
+
+
+def test_backup_load_passed_through_from_grid():
+    # Real PS240 pair, a heat gun on unit 2's backup socket with the grid up: the
+    # house meter rose by ~1 kW, TotalGridOutputPower didn't, the cells were idle.
+    ps240 = {
+        "SSumInfoList": {
+            "TotalPVPower": 56,
+            "TotalGridOutputPower": 30,
+            "TotalBackUpPower": 106.2,
+            "TotalBatteryOutputPower": 3,
+            "TotalChargePower": 0,
+        },
+        "Storage_list": [
+            {"StorageSN": "A", "OffGridLoadPower": 0},
+            {"StorageSN": "B", "OffGridLoadPower": 1062},
+        ],
+    }
+    cleaners.normalize_backup_power(ps240)
+    summary = ps240["SSumInfoList"]
+    assert summary["TotalBackUpPower"] == 1062
+    assert sensor.battery_power_w(summary) == 26
+    assert sensor.system_losses_w(summary) == 29  # its usual idle draw
+
+    # Same pair and load at peak time, both units discharging: the meter stayed
+    # at 0 and the cells rose by the load, so it stays in the balance.
+    peak = {
+        "TotalPVPower": 0,
+        "TotalGridOutputPower": 510,
+        "TotalBackUpPower": 1110,
+        "TotalBatteryOutputPower": 1794,
+        "TotalChargePower": 0,
+    }
+    assert sensor.battery_power_w(peak) == -1620
+    assert sensor.system_losses_w(peak) == 174
+
+
+def test_missing_summary_is_unavailable():
+    sensor.CoordinatorEntity.available = True
+    ok = {"SSumInfoList": {"TotalPVPower": 0}}
+    assert _shown(ok, "SSumInfoList", "TotalPVPower").available
+    for data in ({"DataUnavailable": True, "Storage_list": []}, None):
+        s = _shown(ok, "SSumInfoList", "TotalPVPower")
+        s.coordinator.data = data
+        assert not s.available
 
 
 def test_energy_not_integrated_across_outage():
