@@ -114,6 +114,10 @@ def battery_power_w(summary: dict | None) -> float | None:
     socket is the second way out. Not TotalChargePower/TotalBatteryOutputPower:
     those are cell side, so they miss inverter losses the house pays for.
     Ported from StekkerDeal/aecc-battery-local v1.8.0.
+
+    A PS240 passes the grid straight through to the backup socket without
+    counting it in TotalGridOutputPower (a JET does count it). More leaving than
+    PV and the cells supply means that is happening, so the backup load is left out.
     """
     try:
         grid_output = float(summary["TotalGridOutputPower"])
@@ -124,7 +128,18 @@ def battery_power_w(summary: dict | None) -> float | None:
         backup = float(summary.get("TotalBackUpPower") or 0)
     except (TypeError, ValueError):
         return None
-    return round(pv - grid_output - backup, 1)
+    balance = pv - grid_output - backup
+    try:
+        cells = float(summary["TotalChargePower"]) - float(
+            summary["TotalBatteryOutputPower"]
+        )
+    except (KeyError, TypeError, ValueError):
+        return round(balance, 1)
+    # ponytail: all or nothing; one unit passing through while another feeds its
+    # own backup socket from the battery needs a per-unit balance.
+    if backup > 0 and balance < cells:
+        balance += backup
+    return round(balance, 1)
 
 
 _SCENE_NAMES = {

@@ -151,6 +151,34 @@ def test_backup_power_unit_follows_firmware():
     cleaners.normalize_backup_power({"DataUnavailable": True})  # no summary
 
 
+def test_backup_load_passed_through_from_grid():
+    # Real PS240 pair, a heat gun on unit 2's backup socket with the grid up: the
+    # house meter rose by ~1 kW, TotalGridOutputPower didn't, the cells were idle.
+    ps240 = {
+        "SSumInfoList": {
+            "TotalPVPower": 56,
+            "TotalGridOutputPower": 30,
+            "TotalBackUpPower": 106.2,
+            "TotalBatteryOutputPower": 3,
+            "TotalChargePower": 0,
+        },
+        "Storage_list": [
+            {"StorageSN": "A", "OffGridLoadPower": 0},
+            {"StorageSN": "B", "OffGridLoadPower": 1062},
+        ],
+    }
+    cleaners.normalize_backup_power(ps240)
+    summary = ps240["SSumInfoList"]
+    assert summary["TotalBackUpPower"] == 1062
+    assert sensor.battery_power_w(summary) == 26
+    assert sensor.system_losses_w(summary) == 29  # its usual idle draw
+
+    # Same load fed by the battery (constructed): it stays in the balance.
+    outage = {**summary, "TotalGridOutputPower": 0, "TotalBatteryOutputPower": 1050}
+    assert sensor.battery_power_w(outage) == -1006
+    assert sensor.system_losses_w(outage) == 44
+
+
 def test_missing_summary_is_unavailable():
     sensor.CoordinatorEntity.available = True
     ok = {"SSumInfoList": {"TotalPVPower": 0}}
