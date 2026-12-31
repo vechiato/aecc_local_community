@@ -24,6 +24,7 @@ from .const import (
     DOMAIN,
     SLOT_CHARGE_SOC,
     SLOT_DISCHARGE_SOC,
+    SLOT_MAX_GRID_DRAW,
     SLOT_SCENE_PEAKS,
     SLOT_SCENE_SMART,
     SLOT_SCENE_TROUGHS,
@@ -126,9 +127,9 @@ def describe_schedule(slots: list[tuple[str, list[str]]], hhmm: str):
     for reg, f in slots:
         scene = _SCENE_NAMES.get(f[5], f"Scene {f[5]}")
         try:
-            # ponytail: no power; app slots hold 0 in the setpoint field and
-            # where they keep their power is unconfirmed.
             charge, discharge = int(f[SLOT_CHARGE_SOC]), int(f[SLOT_DISCHARGE_SOC])
+            # The cap on grid charging off-peak, not a setpoint.
+            max_grid_draw = int(float(f[SLOT_MAX_GRID_DRAW]))
         except ValueError:
             continue
         rows.append(
@@ -139,6 +140,7 @@ def describe_schedule(slots: list[tuple[str, list[str]]], hhmm: str):
                 "end": f[2],
                 "charge_soc": charge,
                 "discharge_soc": discharge,
+                "max_grid_draw_w": max_grid_draw,
             }
         )
     rows.sort(key=lambda r: r["start"])
