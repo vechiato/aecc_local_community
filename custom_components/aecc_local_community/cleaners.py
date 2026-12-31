@@ -141,6 +141,28 @@ def fill_missing_soc(data: dict, last_good: dict | None) -> None:
             unit["BatterySoc"] = last[sn]["BatterySoc"]
 
 
+def normalize_backup_power(data: dict) -> None:
+    """Convert TotalBackUpPower to watts in place. Call once per fresh frame.
+
+    Its unit depends on firmware: 10 W on most (and in AECC's doc), 1 W on
+    1.4.9.9.9.3.7 (StekkerDeal/aecc-battery-local #41). OffGridLoadPower is the
+    same load in watts, so it tells which; the true ratio is 1 or 10, and the
+    threshold sits between. Without it, assume the documented 10 W.
+    """
+    summary = data.get("SSumInfoList")
+    if not isinstance(summary, dict):
+        return
+    try:
+        raw = float(summary["TotalBackUpPower"])
+        offgrid = sum(
+            float(u.get("OffGridLoadPower") or 0) for u in storage_units(data).values()
+        )
+    except (KeyError, TypeError, ValueError):
+        return
+    in_watts = offgrid > 0 and raw * 3 > offgrid
+    summary["TotalBackUpPower"] = raw if in_watts else round(raw * 10, 1)
+
+
 # Map canonical field name → cleaner function.
 # Fields absent from this map are passed through unfiltered.
 CLEANERS: dict[str, Any] = {
