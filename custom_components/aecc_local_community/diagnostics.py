@@ -41,6 +41,12 @@ _REDACT_KEYS = {
     "serial",
     "device_serial",
     "StorageSN",
+    "PlugSN",
+    "ChargerSN",
+    "HotSN",
+    "InterverSN",
+    "StationId",
+    "SN",  # meterList
     "datalogSn",
     "deviceSn",
     "device_ip",
@@ -81,6 +87,25 @@ _KEY_REGISTER_LABELS: dict[str, str] = {
 
 _REGISTER_RANGE = list(range(3000, 3131))
 _REGISTER_RANGE_FALLBACK = list(range(3000, 3040))
+
+
+def _cleaner_state(state: dict[str, dict]) -> dict[str, dict]:
+    """Cleaner state with unit serials replaced by unit_1, unit_2...
+
+    The state is keyed "<list>.<serial>.<field>", and async_redact_data only
+    hides values, never keys.
+    """
+    labels = {"_system": "_system"}
+    out = {}
+    for key, entry in state.items():
+        data_type, rest = key.split(".", 1)
+        sn, field = rest.rsplit(".", 1)
+        label = labels.setdefault(sn, f"unit_{len(labels)}")
+        out[f"{data_type}.{label}.{field}"] = {
+            "last_accepted_value": entry.get("last_accepted_value"),
+            "last_accepted_at": entry.get("last_accepted_at"),
+        }
+    return out
 
 
 async def async_get_config_entry_diagnostics(
@@ -152,13 +177,7 @@ async def async_get_config_entry_diagnostics(
             ),
             "last_datalogger_restart_sent": coordinator.last_datalogger_restart_sent,
         },
-        "cleaner_state": {
-            state_key: {
-                "last_accepted_value": state.get("last_accepted_value"),
-                "last_accepted_at": state.get("last_accepted_at"),
-            }
-            for state_key, state in coordinator._cleaner_state.items()
-        },
+        "cleaner_state": _cleaner_state(coordinator._cleaner_state),
         "last_poll": coordinator.data or coordinator._last_good_data or {},
         "control_registers": await _fetch_control_registers(coordinator),
         "write_history": coordinator.write_history,
