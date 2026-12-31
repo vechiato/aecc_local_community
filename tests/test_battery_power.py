@@ -220,6 +220,29 @@ def test_energy_not_integrated_across_outage():
     assert round(e._energy_kwh, 3) == 0.2
 
 
+def test_grid_charge_energy_is_per_unit():
+    # The per-unit cell figure stays 0 on a PS240 while it charges from the grid.
+    t0 = datetime(2026, 1, 1, tzinfo=UTC)
+    _, data_type, path, _ = next(
+        d for d in sensor.ENERGY_SENSOR_DEFS if d[0] == "grid_charge_energy"
+    )
+    units = [
+        {"StorageSN": "A", "AcChargingPower": 6000, "BatteryChargingPower": 0},
+        {"StorageSN": "B", "AcChargingPower": 0, "BatteryChargingPower": 0},
+    ]
+    for sn, kwh in (("A", 0.6), ("B", 0)):
+        e = sensor.AECCEnergySensor.__new__(sensor.AECCEnergySensor)
+        e._data_type, e._api_path, e._sn = data_type, path, sn
+        e._energy_kwh, e._last_update = 0.0, t0
+        e.async_write_ha_state = lambda: None
+        e.coordinator = types.SimpleNamespace(
+            data={"Storage_list": units}, last_update_success=True
+        )
+        sensor.dt_util.utcnow = lambda: t0 + timedelta(hours=1)
+        e._handle_coordinator_update()
+        assert round(e._energy_kwh, 3) == kwh  # 600 W for an hour
+
+
 def test_describe_schedule():
     # A PS240 day plan: charge overnight, hold a reserve, discharge at the peak.
     raw = {
