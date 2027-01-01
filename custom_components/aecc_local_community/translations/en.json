@@ -25,8 +25,8 @@
         "title": "Change device address",
         "description": "New IP address for {sn}, e.g. after the device moved to a different IP. Entities and history are kept.",
         "data": {
-          "device_ip": "IP address",
-          "device_port": "Port"
+          "device_ip": "New IP address",
+          "device_port": "New port"
         }
       }
     },
