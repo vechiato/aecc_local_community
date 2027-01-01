@@ -65,6 +65,7 @@ Both sensors assume `TotalGridOutputPower` is the unit's own output, as on the P
 |--------|----------|
 | `<SN>` Battery Charge Energy | Cumulative energy into this battery |
 | `<SN>` Battery Discharge Energy | Cumulative energy out of this battery |
+| `<SN>` Grid Charge Energy | Cumulative grid energy this unit charged with, measured on the house side (solar charging not included) |
 
 **Configuring the HA Energy Dashboard:**
 
@@ -86,7 +87,7 @@ Several fields in the device API are not reliably populated and always report 0 
 | Pv String Count | `Storage_list.PvStringCount` | Always 0 | Not available |
 | Total Active Power | `SSumInfoList.MeterTotalActivePower` | Always 0; requires an external grid meter | Not available without meter |
 
-As a result of the `BatteryChargingPower` issue, the per-device `<SN> Battery Charge Energy` sensor will always stay at 0 kWh. Use the system-total **Battery Charge Energy** sensor (driven by Battery Power) for accurate energy tracking.
+As a result of the `BatteryChargingPower` issue, the per-device `<SN> Battery Charge Energy` sensor will always stay at 0 kWh. Use the system-total **Battery Charge Energy** sensor (driven by Battery Power) for accurate energy tracking. For one battery, `<SN>` Grid Charge Energy counts what it charged from the grid.
 
 While the grid is up and its battery is idle, a PS240 (seen on firmware 1.4.9.8.601) feeds its backup socket straight from the grid and does not report that power as grid input or output. **Backup Power** and **Off Grid Load Power** still show the load, but **Battery Power** and the battery energy counters leave it out, because it never came from the battery. While the battery is discharging it feeds the socket itself, and the load is counted.
 

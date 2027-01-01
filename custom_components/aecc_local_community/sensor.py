@@ -246,6 +246,8 @@ ENERGY_SENSOR_DEFS = [
         "BatteryDischargingPower",
         "Battery Discharge Energy",
     ),
+    # Grid charging only: BatteryChargingPower stays 0 on a PS240.
+    ("grid_charge_energy", "Storage_list", "AcChargingPower", "Grid Charge Energy"),
 ]
 
 
